@@ -13,6 +13,10 @@ namespace EventTimeKeeper
     public sealed class AlarmEntry
     {
         public int Minutes { get; set; } = 10;
+        public int Seconds { get; set; }
+        internal TimeSpan Due => new TimeSpan(0, Minutes, Seconds);
+        internal bool Active => Enabled && Due > TimeSpan.Zero;
+        internal string TimeLabel => $"{Minutes}分{Seconds:00}秒";
         public bool Enabled { get; set; } = true;
         public string SoundFile { get; set; } = SoundFiles.DefaultName;
         public int Volume { get; set; } = 100;
@@ -26,6 +30,7 @@ namespace EventTimeKeeper
             var map = Value.Map();
             // BSIPA serializes entries in insertion order. Indexer assignment skips that list.
             map.Add("Minutes", Value.Integer(alarm.Minutes));
+            map.Add("Seconds", Value.Integer(alarm.Seconds));
             map.Add("Enabled", Value.Bool(alarm.Enabled));
             map.Add("SoundFile", Value.Text(alarm.SoundFile));
             map.Add("Volume", Value.Integer(alarm.Volume));
@@ -37,7 +42,9 @@ namespace EventTimeKeeper
             if (!(value is Map map)) return null;
             var alarm = new AlarmEntry { MissingValues = !map.Any() };
             if (map.TryGetValue("Minutes", out var m) && m is Integer minutes)
-                alarm.Minutes = (int)Math.Max(1L, Math.Min(180L, minutes.Value));
+                alarm.Minutes = (int)Math.Max(0L, Math.Min(180L, minutes.Value));
+            if (map.TryGetValue("Seconds", out var s) && s is Integer seconds)
+                alarm.Seconds = (int)Math.Max(0L, Math.Min(59L, seconds.Value));
             if (map.TryGetValue("Enabled", out var e) && e is IPA.Config.Data.Boolean enabled)
                 alarm.Enabled = enabled.Value;
             if (map.TryGetValue("SoundFile", out var f) && f is Text file)
@@ -167,7 +174,11 @@ namespace EventTimeKeeper
             }
             if (config.Alarms.Contains(null))
                 config.Alarms = config.Alarms.Where(a => a != null).ToList();
-            foreach (var alarm in Alarms) alarm.Minutes = ClampMinutes(alarm.Minutes);
+            foreach (var alarm in Alarms)
+            {
+                alarm.Minutes = Math.Clamp(alarm.Minutes, 0, 180);
+                alarm.Seconds = Math.Clamp(alarm.Seconds, 0, 59);
+            }
         }
 
         internal void SetEnabled(bool enabled)
@@ -218,19 +229,17 @@ namespace EventTimeKeeper
 
         private void SkipPastAlarms()
         {
-            double minutes = Elapsed.TotalMinutes;
+            var elapsed = Elapsed;
             foreach (var alarm in Alarms)
-                if (minutes >= alarm.Minutes) _played.Add(alarm);
+                if (elapsed >= alarm.Due) _played.Add(alarm);
         }
-
-        private static int ClampMinutes(int minutes) => Math.Max(1, Math.Min(180, minutes));
 
         // Assign a new list so BSIPA also saves structural changes and edits to plain entries.
         internal void AddAlarm()
         {
             var alarm = new AlarmEntry();
             Config.Alarms = Alarms.Append(alarm).ToList();
-            if (Elapsed.TotalMinutes >= alarm.Minutes) _played.Add(alarm);
+            if (Elapsed >= alarm.Due) _played.Add(alarm);
         }
 
         internal void DeleteAlarm(int index)
@@ -245,17 +254,18 @@ namespace EventTimeKeeper
         internal float PlaybackGain(AlarmEntry alarm) =>
             Math.Min(3f, Math.Clamp(Config.AlarmVolume, 0, 300) * Math.Clamp(alarm.Volume, 0, 300) / 10000f);
 
-        internal void EditAlarm(int index, int minutes, bool enabled, string file, int? volume = null)
+        internal void EditAlarm(int index, int minutes, bool enabled, string file, int? volume = null, int? seconds = null)
         {
-            minutes = ClampMinutes(minutes);
+            minutes = Math.Clamp(minutes, 0, 180);
             var old = Alarms[index];
+            int second = Math.Clamp(seconds ?? old.Seconds, 0, 59);
             int level = Math.Clamp(volume ?? old.Volume, 0, 300);
-            if (minutes == old.Minutes && enabled == old.Enabled && file == old.SoundFile && level == old.Volume) return;
+            if (minutes == old.Minutes && second == old.Seconds && enabled == old.Enabled && file == old.SoundFile && level == old.Volume) return;
 
-            var replacement = new AlarmEntry { Minutes = minutes, Enabled = enabled, SoundFile = file, Volume = level };
+            var replacement = new AlarmEntry { Minutes = minutes, Seconds = second, Enabled = enabled, SoundFile = file, Volume = level };
             bool alreadyPlayed = _played.Remove(old);
-            bool rescheduled = minutes != old.Minutes || enabled != old.Enabled;
-            if (rescheduled ? Elapsed.TotalMinutes >= minutes : alreadyPlayed)
+            bool rescheduled = replacement.Due != old.Due || enabled != old.Enabled;
+            if (rescheduled ? Elapsed >= replacement.Due : alreadyPlayed)
                 _played.Add(replacement);
             var entries = Alarms.ToList();
             entries[index] = replacement;
@@ -267,13 +277,12 @@ namespace EventTimeKeeper
         {
             if (!Config.ModEnabled || !Config.AlarmEnabled || (!InMenu && !Config.PlayImmediately)) return null;
             AlarmEntry next = null;
-            var minutes = elapsed.TotalMinutes;
             var entries = Alarms;
             for (int i = 0; i < entries.Count; i++)
             {
                 var alarm = entries[i];
-                if (alarm.Enabled && alarm.Minutes <= minutes && !_played.Contains(alarm)
-                    && (next == null || alarm.Minutes < next.Minutes))
+                if (alarm.Active && alarm.Due <= elapsed && !_played.Contains(alarm)
+                    && (next == null || alarm.Due < next.Due))
                     next = alarm;
             }
             if (next != null) _played.Add(next);

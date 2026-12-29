@@ -79,14 +79,17 @@
       <text id="editor-title" text="アラーム" align="Center" font-size="3.8" anchor-min="0.5 1" anchor-max="0.5 1"
             anchored-position="9 -4.5" size-delta="58 7" />
       <vertical anchor-min="0 0" anchor-max="1 1" anchored-position="0 -5" size-delta="-12 -10"
-                child-align="UpperCenter" spacing="0.5" horizontal-fit="Unconstrained" vertical-fit="Unconstrained"
+                child-align="UpperCenter" spacing="0.25" horizontal-fit="Unconstrained" vertical-fit="Unconstrained"
                 child-control-width="true" child-expand-width="true" child-control-height="true" child-expand-height="false">
-        <toggle-setting id="enabled-toggle" text="このアラームを有効にする" value="enabled" pref-height="8" apply-on-change="true" />
-        <slider-setting id="minutes-slider" text="経過時間 (分)" value="minutes" min="1" max="180" increment="1"
-                        integer-only="true" show-buttons="true" pref-height="8" apply-on-change="true" />
-        <dropdown-list-setting id="file-list" text="アラーム音" value="selected" options="files" pref-height="8" apply-on-change="true" />
+        <toggle-setting id="enabled-toggle" text="このアラームを有効にする" value="enabled" pref-height="7" apply-on-change="true" />
+        <slider-setting id="minutes-slider" text="経過時間 (分)" value="minutes" min="0" max="180" increment="1"
+                        integer-only="true" show-buttons="true" pref-height="7" apply-on-change="true" />
+        <slider-setting id="seconds-slider" text="経過時間 (秒)" value="seconds" min="0" max="59" increment="1"
+                        integer-only="true" show-buttons="true" pref-height="7" apply-on-change="true"
+                        hover-hint="0分00秒は未設定となり、通知されません。" />
+        <dropdown-list-setting id="file-list" text="アラーム音" value="selected" options="files" pref-height="7" apply-on-change="true" />
         <slider-setting id="entry-volume-slider" text="個別音量 (%)" value="entry-volume" min="0" max="300" increment="5" integer-only="true"
-                        show-buttons="true" pref-height="8" apply-on-change="true" hover-hint="100%で全体音量と同じになります。" />
+                        show-buttons="true" pref-height="7" apply-on-change="true" hover-hint="100%で全体音量と同じになります。" />
         <horizontal child-align="MiddleCenter" vertical-fit="Unconstrained" pref-height="6" child-control-height="false"
                     child-control-width="false" child-expand-width="false" spacing="2">
           <text id="playback-volume" text="再生音量" align="Center" font-size="3.4" font-color="#78E6F2"

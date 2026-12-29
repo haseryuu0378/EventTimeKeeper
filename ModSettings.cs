@@ -235,6 +235,7 @@ namespace EventTimeKeeper
         [UIComponent("alarm-list")] private CustomCellListTableData _alarms = null;
         [UIComponent("enabled-toggle")] private ToggleSetting _enabled = null;
         [UIComponent("minutes-slider")] private SliderSetting _minutes = null;
+        [UIComponent("seconds-slider")] private SliderSetting _seconds = null;
 
         // The custom-list template binds to an individual row, not to ModSettings.
         private sealed class AlarmRow
@@ -247,10 +248,11 @@ namespace EventTimeKeeper
             {
                 _owner = owner;
                 _index = index;
-                string status = alarm.Enabled ? "<color=#60FFB5>[ON]</color>" : "<color=#FFB467>[OFF]</color>";
-                string details = $"#{index + 1}     {alarm.Minutes}分     {alarm.Volume}%";
-                if (!alarm.Enabled) details = $"<color=#ADB5C5>{details}</color>";
-                Label = $"<b>{status}</b>      {details}";
+                string status = alarm.Due == TimeSpan.Zero ? "<color=#FFB467>[未設定]</color>" :
+                    alarm.Enabled ? "<color=#60FFB5>[ON]</color>" : "<color=#FFB467>[OFF]</color>";
+                string details = $"#{index + 1}    {alarm.TimeLabel}    {alarm.Volume}%";
+                if (!alarm.Active) details = $"<color=#ADB5C5>{details}</color>";
+                Label = $"<b>{status}</b>    {details}";
             }
 
             [UIAction("edit-row")] private void Edit() => _owner.Edit(_index);
@@ -281,7 +283,7 @@ namespace EventTimeKeeper
             _confirmation.SetActive(false);
             _overview.SetActive(true);
             int count = _session.Alarms.Count;
-            int enabled = _session.Alarms.Count(a => a.Enabled);
+            int enabled = _session.Alarms.Count(a => a.Active);
             _count.text = $"アラーム  {count} 件    ON  {enabled} 件";
             _empty.gameObject.SetActive(count == 0);
             _alarms.Data = Rows;
@@ -305,9 +307,10 @@ namespace EventTimeKeeper
             _updating = true;
             try
             {
-                _title.text = $"アラーム  #{index + 1}";
+                UpdateEditorTitle();
                 _enabled.ReceiveValue();
                 _minutes.ReceiveValue();
+                _seconds.ReceiveValue();
                 _entryVolume.ReceiveValue();
                 RefreshChoices(_dropdown, Files);
                 RefreshPlaybackVolume();
@@ -320,7 +323,7 @@ namespace EventTimeKeeper
         {
             if (index < 0 || index >= _session.Alarms.Count) return;
             _index = index;
-            _question.text = $"#{index + 1}  {Current.Minutes}分のアラームを削除しますか？";
+            _question.text = $"#{index + 1}  {Current.TimeLabel}のアラームを削除しますか？";
             _overview.SetActive(false);
             _confirmation.SetActive(true);
         }
@@ -349,11 +352,19 @@ namespace EventTimeKeeper
             AlarmChanged?.Invoke();
         }
 
-        private void ChangeAlarm(int minutes, bool enabled, string file)
+        private void UpdateEditorTitle()
+        {
+            string time = Current.Due == TimeSpan.Zero ? "未設定" : Current.TimeLabel;
+            _title.text = $"アラーム  #{_index + 1}    {time}";
+        }
+
+        private void ChangeAlarm(int minutes, bool enabled, string file, int? seconds = null)
         {
             if (_updating || Current == null) return;
-            if (Current.Minutes == minutes && Current.Enabled == enabled && Current.SoundFile == file) return;
-            _session.EditAlarm(_index, minutes, enabled, file);
+            var before = Current;
+            _session.EditAlarm(_index, minutes, enabled, file, seconds: seconds);
+            if (ReferenceEquals(Current, before)) return;
+            UpdateEditorTitle();
             AlarmChanged?.Invoke();
         }
 
@@ -369,6 +380,13 @@ namespace EventTimeKeeper
         {
             get => Current?.Minutes ?? 10;
             set => ChangeAlarm(value, Enabled, Selected);
+        }
+
+        [UIValue("seconds")]
+        private int Seconds
+        {
+            get => Current?.Seconds ?? 0;
+            set => ChangeAlarm(Minutes, Enabled, Selected, value);
         }
 
         [UIValue("immediate")]

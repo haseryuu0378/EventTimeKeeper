@@ -236,7 +236,7 @@ namespace EventTimeKeeper
 
         private void UpdateAlarm()
         {
-            int count = _timer.Alarms.Count(alarm => alarm.Enabled);
+            int count = _timer.Alarms.Count(alarm => alarm.Active);
             BeatSaberUI.SetButtonText(_alarm, _timer.Config.AlarmEnabled
                 ? $"ON  {count}/{_timer.Alarms.Count}" : "ALARM OFF");
         }

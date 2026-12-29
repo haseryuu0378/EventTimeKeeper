@@ -41,7 +41,7 @@ namespace EventTimeKeeper
                 (string)e.Attribute("increment") == ((string)e.Attribute("value") == "tilt" ? "1" : "0.01") &&
                 (string)e.Attribute("apply-on-change") == "true"), "Live placement sliders use centimetres and degrees");
             Check(editor.Descendants().Attributes("value").Select(a => a.Value).OrderBy(v => v)
-                .SequenceEqual(new[] { "enabled", "entry-volume", "minutes", "selected" }),
+                .SequenceEqual(new[] { "enabled", "entry-volume", "minutes", "seconds", "selected" }),
                 "Editor contains only individual settings");
             Check(list.Descendants().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "edit-row", "delete-row" }),
                 "Each row has edit and delete actions");
@@ -49,17 +49,22 @@ namespace EventTimeKeeper
                 "No device selector or device reload button");
             Check(!editor.Descendants("settings-container").Any(), "Individual editor has no scroll view");
             var rows = editor.Element("vertical").Elements().ToArray();
-            Check(rows.Length == 6 && rows.Sum(r => (int)r.Attribute("pref-height")) <= 46,
-                "Four settings, status and actions fit in six compact rows");
-            Check(rows[4].Elements().Attributes("id").Select(a => a.Value).SequenceEqual(new[] { "playback-volume", "reload-status" }),
+            Check(rows.Length == 7 && rows.Sum(r => (int)r.Attribute("pref-height")) <= 49,
+                "Five settings, status and actions fit in seven compact rows");
+            Check((string)rows[1].Attribute("value") == "minutes" && (int)rows[1].Attribute("min") == 0 &&
+                (string)rows[2].Attribute("value") == "seconds" && (int)rows[2].Attribute("min") == 0 &&
+                (int)rows[2].Attribute("max") == 59 && (int)rows[2].Attribute("increment") == 1,
+                "Minutes and seconds can be set independently");
+            Check(rows[5].Elements().Attributes("id").Select(a => a.Value).SequenceEqual(new[] { "playback-volume", "reload-status" }),
                 "Volume and sound count share a row");
-            Check(rows[5].Elements().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "preview", "silence", "refresh-files" }),
+            Check(rows[6].Elements().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "preview", "silence", "refresh-files" }),
                 "All preview and reload actions share the last row");
         }
 
         private static void Main()
         {
             CheckSettingsLayout();
+            CheckSeconds();
             var config = new StopwatchConfig();
             var session = new StopwatchSession(config) { SceneName = "MainMenu" };
             var due = TimeSpan.FromMinutes(10);
@@ -343,16 +348,63 @@ namespace EventTimeKeeper
                 StopwatchSession.DesktopOffset(460, 60, 12, 110) == 388, "Clamp desktop position");
         }
 
+        private static void CheckSeconds()
+        {
+            var config = new StopwatchConfig { AlarmEnabled = true };
+            var session = new StopwatchSession(config) { SceneName = "MainMenu" };
+            Check(session.Alarms.All(a => a.Seconds == 0), "Default announcements start on whole minutes");
+            var converter = new AlarmConverter();
+            var legacy = IPA.Config.Data.Value.Map();
+            legacy.Add("Minutes", IPA.Config.Data.Value.Integer(12));
+            Check(converter.FromValue(legacy, config).Due == TimeSpan.FromMinutes(12), "Missing seconds default to zero");
+            session.EditAlarm(0, 0, true, "start.mp3", seconds: 0);
+            Check(!session.Alarms[0].Active && session.TakeDueAlarm(TimeSpan.Zero) == null, "No notification for unset time");
+            session.EditAlarm(0, 0, true, "start.mp3", seconds: 1);
+            Check(session.TakeDueAlarm(TimeSpan.FromSeconds(1).Subtract(TimeSpan.FromTicks(1))) == null,
+                "One second alarm never early");
+            Check(session.TakeDueAlarm(TimeSpan.FromSeconds(1))?.TimeLabel == "0分01秒", "Sub-minute alarm at exact tick");
+            session.EditAlarm(0, 0, true, "new.mp3", 130);
+            Check(session.Alarms[0].Seconds == 1 && session.TakeDueAlarm(TimeSpan.FromSeconds(2)) == null,
+                "Sound and volume edits keep seconds and do not replay");
+            session.EditAlarm(0, 0, true, "new.mp3", seconds: 59);
+            session.EditAlarm(1, 1, true, "second.mp3", seconds: 0);
+            Check(session.TakeDueAlarm(TimeSpan.FromSeconds(58)) == null &&
+                session.TakeDueAlarm(TimeSpan.FromSeconds(59))?.Seconds == 59 &&
+                session.TakeDueAlarm(TimeSpan.FromSeconds(60))?.TimeLabel == "1分00秒",
+                "Seconds-only reschedule and minute boundary");
+            session.Reset();
+            config.PlayImmediately = false;
+            session.SceneName = "GameCore";
+            session.EditAlarm(0, 10, true, "last.mp3", seconds: 59);
+            session.EditAlarm(1, 10, true, "first.mp3", seconds: 30);
+            session.EditAlarm(2, 10, true, "tie.mp3", seconds: 30);
+            var late = TimeSpan.FromMinutes(11);
+            Check(session.TakeDueAlarm(late) == null, "Defer second-level alarms in gameplay");
+            session.SceneName = "MainMenu";
+            Check(session.TakeDueAlarm(late)?.SoundFile == "first.mp3" &&
+                session.TakeDueAlarm(late)?.SoundFile == "tie.mp3" &&
+                session.TakeDueAlarm(late)?.SoundFile == "last.mp3" && session.TakeDueAlarm(late) == null,
+                "Deferred alarms ordered by second then registration");
+            session.EditAlarm(0, 180, true, "end.mp3", seconds: 61);
+            Check(session.Alarms[0].Due == TimeSpan.FromSeconds(10859) && session.Alarms[0].TimeLabel == "180分59秒",
+                "Cap seconds at 59 with full minute range");
+            session.EditAlarm(1, 0, true, "early.mp3", seconds: 45);
+            Check(converter.FromValue(converter.ToValue(session.Alarms[1], config), config).TimeLabel == "0分45秒",
+                "Sub-minute alarm survives BSIPA conversion");
+            session.AddAlarm();
+            Check(session.Alarms.Last().TimeLabel == "10分00秒", "New alarms start at 10 minutes 00 seconds");
+        }
+
         private static void CheckSettings()
         {
             var config = new StopwatchConfig { AlarmEnabled = true };
             var session = new StopwatchSession(config);
-            session.EditAlarm(1, 17, false, "休憩.wav", 135);
+            session.EditAlarm(1, 17, false, "休憩.wav", 135, seconds: 28);
             session.AddAlarm();
             var converter = new ListConverter<AlarmEntry, AlarmConverter>();
             var entryConverter = new AlarmConverter();
             var map = (IPA.Config.Data.Map)entryConverter.ToValue(config.Alarms[1], config);
-            Check(map.Select(p => p.Key).SequenceEqual(new[] { "Minutes", "Enabled", "SoundFile", "Volume" }),
+            Check(map.Select(p => p.Key).SequenceEqual(new[] { "Minutes", "Seconds", "Enabled", "SoundFile", "Volume" }),
                 "BSIPA can enumerate alarm fields during JSON save");
             var legacy = new StopwatchConfig();
             legacy.Alarms = Enumerable.Range(0, 3).Select(i =>
@@ -362,7 +414,7 @@ namespace EventTimeKeeper
                 && recovered.Alarms.Select(a => a.SoundFile).Distinct().Count() == 3, "Recover legacy empty alarms");
             var copy = new StopwatchConfig { AlarmEnabled = true };
             copy.Alarms = converter.FromValue(converter.ToValue(config.Alarms, config), copy);
-            Check(copy.Alarms.Count == 4 && copy.Alarms[1].Minutes == 17 && !copy.Alarms[1].Enabled
+            Check(copy.Alarms.Count == 4 && copy.Alarms[1].Minutes == 17 && copy.Alarms[1].Seconds == 28 && !copy.Alarms[1].Enabled
                 && copy.Alarms[1].SoundFile == "休憩.wav" && copy.Alarms[1].Volume == 135,
                 "Saved alarm settings round-trip");
             var restored = new StopwatchSession(copy) { SceneName = "MainMenu" };
