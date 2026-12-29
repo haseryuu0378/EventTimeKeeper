@@ -228,6 +228,12 @@ namespace EventTimeKeeper
             if (Elapsed >= alarm.Due) _played.Add(alarm);
         }
 
+        internal void ToggleEntry(int index)
+        {
+            var alarm = Alarms[index];
+            EditAlarm(index, alarm.Minutes, !alarm.Enabled, alarm.SoundFile);
+        }
+
         internal void DeleteAlarm(int index)
         {
             var entries = Alarms.ToList();

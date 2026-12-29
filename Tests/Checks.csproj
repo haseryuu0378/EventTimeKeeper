@@ -5,11 +5,11 @@
     <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(USERPROFILE)\BSManager\BSInstances\1.40.8</BeatSaberDir>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="..\Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
+    <EmbeddedResource Include="..\src\EventTimeKeeper\UI\Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
     <Reference Include="IPA.Loader" HintPath="$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll" />
-    <Compile Include="..\AudioGain.cs" />
-    <Compile Include="..\ClockText.cs" />
-    <Compile Include="..\StopwatchSession.cs" />
-    <Compile Include="..\SoundFiles.cs" />
+    <Compile Include="..\src\EventTimeKeeper\Audio\AudioGain.cs" />
+    <Compile Include="..\src\EventTimeKeeper\Timing\ClockText.cs" />
+    <Compile Include="..\src\EventTimeKeeper\Timing\StopwatchSession.cs" />
+    <Compile Include="..\src\EventTimeKeeper\Audio\SoundFiles.cs" />
   </ItemGroup>
 </Project>

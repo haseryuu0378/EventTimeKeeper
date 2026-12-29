@@ -95,9 +95,6 @@ namespace EventTimeKeeper
             }
         }
 
-        private int _headsetLayer = -1;
-        private bool _headsetReady;
-        private int _normalLayer;
         private Type _cameraPlus, _camera2;
         private Canvas _panelCanvas;
         private Camera _hiddenFor;
@@ -105,40 +102,19 @@ namespace EventTimeKeeper
         private void ConfigureCameras()
         {
             _panelCanvas = _screen.GetComponent<Canvas>();
-            _normalLayer = _screen.gameObject.layer;
             _cameraPlus = PluginManager.GetPluginFromId("CameraPlus")?.Assembly?.GetType("CameraPlus.Behaviours.CameraPlusBehaviour");
             _camera2 = PluginManager.GetPluginFromId("Camera2")?.Assembly?.GetType("Camera2.Behaviours.Cam2");
-            try
-            {
-                var layers = PluginManager.GetPluginFromId("NalulunaUtils")?.Assembly?.GetType("NalulunaUtils.Layers");
-                if (layers?.GetField("hmdOnly")?.GetValue(null) is int layer && layer > 0 && layer < 32)
-                    _headsetLayer = layer;
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.Warn("Cannot detect the optional headset layer: " + ex.Message);
-            }
-            if (_cameraPlus == null && _camera2 == null && _headsetLayer < 0) return;
+            if (_cameraPlus == null && _camera2 == null) return;
             Camera.onPreCull += BeforeCamera;
             Camera.onPostRender += AfterCamera;
         }
 
         private void BeforeCamera(Camera camera)
         {
-            if (_panelCanvas == null || !_timer.Config.ModEnabled) return;
-            bool show = _timer.Config.ShowPanelInCameras;
-            if (camera.stereoEnabled && _headsetLayer >= 0 && (camera.cullingMask & (1 << _headsetLayer)) != 0)
-                _headsetReady = true;
-
-            // Keep the VR pointer collider on its original layer. Only move UI on mode changes.
-            int layer = !show && _headsetReady ? _headsetLayer : _normalLayer;
-            if (_screen.gameObject.layer != layer)
-                foreach (var child in _screen.GetComponentsInChildren<Transform>(true))
-                    if (child.gameObject != _screen.Handle) child.gameObject.layer = layer;
-
-            // Without a dedicated HMD layer, hide this canvas only for the camera
-            // rendering a spectator view. Leave camera masks and other UI intact.
-            if (show || camera.stereoEnabled || (camera.cullingMask & (1 << layer)) == 0 || !_panelCanvas.enabled) return;
+            // Only hide this canvas while a supported spectator camera renders.
+            if (_panelCanvas == null || !_panelCanvas.enabled || !_timer.Config.ModEnabled ||
+                _timer.Config.ShowPanelInCameras || camera.stereoEnabled) return;
+            if ((camera.cullingMask & (1 << _panelCanvas.gameObject.layer)) == 0) return;
             if ((_cameraPlus == null || camera.GetComponentInParent(_cameraPlus) == null) &&
                 (_camera2 == null || camera.GetComponentInParent(_camera2) == null)) return;
             _hiddenFor = camera;

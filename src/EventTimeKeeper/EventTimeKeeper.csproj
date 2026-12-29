@@ -39,18 +39,17 @@
     <Reference Include="Unity.TextMeshPro"><HintPath>$(ManagedDir)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="Tests\**\*.cs" />
-    <EmbeddedResource Include="LICENSE" LogicalName="EventTimeKeeper.LICENSE" />
-    <EmbeddedResource Include="AUDIO-LICENSE.md" LogicalName="EventTimeKeeper.AUDIO-LICENSE.md" />
-    <EmbeddedResource Include="CREDITS.md" LogicalName="EventTimeKeeper.CREDITS.md" />
-    <EmbeddedResource Include="Clock.bsml" LogicalName="EventTimeKeeper.Clock.bsml" />
-    <EmbeddedResource Include="Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="EventTimeKeeper.LICENSE" />
+    <EmbeddedResource Include="..\..\AUDIO-LICENSE.md" LogicalName="EventTimeKeeper.AUDIO-LICENSE.md" />
+    <EmbeddedResource Include="..\..\CREDITS.md" LogicalName="EventTimeKeeper.CREDITS.md" />
+    <EmbeddedResource Include="UI\Clock.bsml" LogicalName="EventTimeKeeper.Clock.bsml" />
+    <EmbeddedResource Include="UI\Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
     <EmbeddedResource Include="manifest.json" LogicalName="EventTimeKeeper.manifest.json" />
   </ItemGroup>
   <Target Name="ValidateBeatSaberPath" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(BeatSaberDir)\Beat Saber.exe')" Text="Beat Saber was not found at '$(BeatSaberDir)'. Set /p:BeatSaberDir=&quot;C:\path\to\Beat Saber&quot;." />
   </Target>
   <Target Name="CopyReleasePlugin" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)\dist" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\dist" />
   </Target>
 </Project>

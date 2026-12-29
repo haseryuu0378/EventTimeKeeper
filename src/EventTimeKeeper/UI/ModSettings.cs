@@ -253,19 +253,20 @@ namespace EventTimeKeeper
         {
             private readonly ModSettings _owner;
             private readonly int _index;
+            [UIValue("row-status")] private string Status { get; }
             [UIValue("row-label")] private string Label { get; }
 
             internal AlarmRow(ModSettings owner, int index, AlarmEntry alarm)
             {
                 _owner = owner;
                 _index = index;
-                string status = alarm.Due == TimeSpan.Zero ? "<color=#FFB467>[未設定]</color>" :
-                    alarm.Enabled ? "<color=#60FFB5>[ON]</color>" : "<color=#FFB467>[OFF]</color>";
-                string details = $"#{index + 1}    {alarm.TimeLabel}    {alarm.Volume}%";
-                if (!alarm.Active) details = $"<color=#ADB5C5>{details}</color>";
-                Label = $"<b>{status}</b>    {details}";
+                Status = alarm.Enabled ? "<color=#60FFB5><b>ON</b></color>" : "<color=#FFB467><b>OFF</b></color>";
+                string time = alarm.Due == TimeSpan.Zero ? "未設定" : alarm.TimeLabel;
+                string details = $"#{index + 1}    {time}    {alarm.Volume}%";
+                Label = alarm.Active ? details : $"<color=#ADB5C5>{details}</color>";
             }
 
+            [UIAction("toggle-row")] private void Toggle() => _owner.ToggleRow(_index);
             [UIAction("edit-row")] private void Edit() => _owner.Edit(_index);
             [UIAction("delete-row")] private void Delete() => _owner.AskToDelete(_index);
         }
@@ -293,12 +294,26 @@ namespace EventTimeKeeper
             _editor.SetActive(false);
             _confirmation.SetActive(false);
             _overview.SetActive(true);
+            RefreshRows(false);
+        }
+
+        private void ToggleRow(int index)
+        {
+            if (_index >= 0 || index < 0 || index >= _session.Alarms.Count) return;
+            _session.ToggleEntry(index);
+            RefreshRows(true);
+            AlarmChanged?.Invoke();
+        }
+
+        private void RefreshRows(bool keepPosition)
+        {
             int count = _session.Alarms.Count;
             int enabled = _session.Alarms.Count(a => a.Active);
             _count.text = $"アラーム  {count} 件    ON  {enabled} 件";
             _empty.gameObject.SetActive(count == 0);
             _alarms.Data = Rows;
-            _alarms.TableView.ReloadData();
+            if (keepPosition) _alarms.TableView.ReloadDataKeepingPosition();
+            else _alarms.TableView.ReloadData();
         }
 
         internal bool TryBack()

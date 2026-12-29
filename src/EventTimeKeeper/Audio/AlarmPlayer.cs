@@ -87,7 +87,7 @@ namespace EventTimeKeeper
 
         private IEnumerator LoadAndPlay(string path, float gain)
         {
-            var fallback = _files.Resolve("alarm.wav");
+            var fallback = _files.Resolve(SoundFiles.DefaultChime);
             while (true)
             {
                 if (File.Exists(path))

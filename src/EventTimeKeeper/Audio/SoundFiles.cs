@@ -10,6 +10,7 @@ namespace EventTimeKeeper
         internal const string DefaultName = "10min.mp3";
         internal const string SecondName = "12min.mp3";
         internal const string ThirdName = "15min.mp3";
+        internal const string DefaultChime = "chime-1.mp3";
         internal string Folder { get; }
         internal int FileCount { get; private set; }
         internal List<string> Names { get; private set; } = new List<string> { DefaultName };
@@ -19,34 +20,21 @@ namespace EventTimeKeeper
             Folder = Path.Combine(userDataPath, "EventTimeKeeper");
         }
 
-        private void EnsureSound(string destinationName, params string[] candidates)
-        {
-            string destination = Path.Combine(Folder, destinationName);
-            if (File.Exists(destination)) return;
-            string media = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media");
-            foreach (var name in candidates)
-            {
-                var source = Path.Combine(media, name);
-                if (!File.Exists(source)) continue;
-                File.Copy(source, destination, false);
-                return;
-            }
-        }
-
         internal void Refresh(StopwatchSession session)
         {
             Directory.CreateDirectory(Folder);
-            EnsureSound("alarm.wav", "Windows Notify Calendar.wav", "chimes.wav", "ding.wav");
-            EnsureSound("alarm-2.wav", "Windows Notify.wav", "notify.wav", "ding.wav");
-            EnsureSound("alarm-3.wav", "Windows Notify Messaging.wav", "chord.wav", "tada.wav");
-
             Names = Directory.EnumerateFiles(Folder)
                 .Where(path => IsSupported(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
                 .Select(path => Path.GetFileName(path))
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             FileCount = Names.Count;
-            if (FileCount == 0) Names.Add(DefaultName);
+            if (FileCount == 0)
+            {
+                // BSML requires a choice. Keep saved selections until files are available.
+                Names.Add(DefaultName);
+                return;
+            }
             for (int i = 0; i < session.Alarms.Count; i++)
             {
                 var alarm = session.Alarms[i];
@@ -59,14 +47,19 @@ namespace EventTimeKeeper
         {
             string voice = minutes == 10 ? DefaultName : minutes == 12 ? SecondName : minutes == 15 ? ThirdName : null;
             if (voice != null && Names.Contains(voice)) return voice;
-            string tone = minutes == 12 ? "alarm-2.wav" : minutes == 15 ? "alarm-3.wav" : "alarm.wav";
-            return Names.Contains(tone) ? tone : Names.Contains("alarm.wav") ? "alarm.wav" : Names[0];
+            string tone = minutes == 12 ? "chime-2.mp3" : minutes == 15 ? "chime-3.mp3" : DefaultChime;
+            return Names.Contains(tone) ? tone : FallbackName();
+        }
+
+        private string FallbackName()
+        {
+            if (Names.Contains(DefaultChime)) return DefaultChime;
+            return Names.Contains("alarm.wav") ? "alarm.wav" : Names[0];
         }
 
         internal string Resolve(string name)
         {
-            if (!Names.Contains(name)) name = Names.Contains("alarm.wav") ? "alarm.wav" : Names[0];
-            return Path.Combine(Folder, name);
+            return Path.Combine(Folder, Names.Contains(name) ? name : FallbackName());
         }
 
         private static bool IsSupported(string path)

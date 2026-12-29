@@ -33,6 +33,31 @@ namespace EventTimeKeeper
                 .SequenceEqual(new[] { "mod-enabled", "alarm-enabled" }), "Master and alarm switches first on Main");
             Check(tabs[0].Descendants("text").Any(e => ((string)e.Attribute("text"))?.Contains("AivisSpeech: まお") == true),
                 "Default voice credit on Main");
+            var mainLabels = tabs[0].Descendants().Attributes()
+                .Where(a => a.Name == "text" || a.Name == "hover-hint").Select(a => a.Value).ToArray();
+            var mainRows = tabs[0].Element("settings-container").Elements().ToArray();
+            var rowOrder = mainRows.Select(e => (string)e.Attribute("value") ??
+                (string)e.Element("button")?.Attribute("on-click") ?? e.Elements().Single().Name.LocalName);
+            Check(rowOrder.SequenceEqual(new[] {
+                "mod-enabled", "alarm-enabled", "alarm-volume", "immediate", "desktop-ms", "show-hours",
+                "text", "panel-size", "camera-panel", "position-locked", "x", "y", "z", "tilt", "defaults",
+                "desktop-enabled", "desktop-menu", "desktop-game", "desktop-position", "desktop-x", "desktop-y",
+                "desktop-size", "desktop-color", "desktop-background", "desktop-opacity", "text", "text", "text" }),
+                "Main groups common, panel, window and credit rows in order");
+            Check((string)mainRows[6].Element("text")?.Attribute("text") == "ゲーム内パネル" &&
+                mainRows.Skip(7).Take(3).Select(e => (string)e.Attribute("text")).SequenceEqual(new[] {
+                    "　　パネルサイズ (%)", "　　配信カメラに表示", "　　位置を固定" }),
+                "Panel heading groups size, camera visibility and lock with placement");
+            var windowLabels = mainRows.SkipWhile(e => (string)e.Attribute("value") != "desktop-enabled")
+                .TakeWhile(e => e.Attribute("value") != null)
+                .Select(e => (string)e.Attribute("text")).ToArray();
+            Check(!mainLabels.Any(label => label.Contains("PC")) &&
+                windowLabels.First() == "ウインドウに時間を表示", "Window visibility leads the display group");
+            Check(windowLabels.Skip(1).All(label => label.StartsWith("　　", StringComparison.Ordinal)) &&
+                windowLabels.Skip(1).Select(label => label.TrimStart()).SequenceEqual(new[] {
+                    "メニュー中", "プレイ中", "表示位置", "横位置 (%)", "縦位置 (%)",
+                    "文字サイズ", "文字色", "背景色", "背景の不透明度 (%)" }),
+                "Window options are indented with concise labels");
             var notices = tabs[0].Descendants("text").Select(e => (string)e.Attribute("text") ?? "").ToArray();
             Check(notices.Any(t => t.Contains("MIT License")) &&
                 notices.Any(t => t.Contains("配信・動画での使用可") && t.Contains("音声単体の再配布禁止")),
@@ -44,14 +69,17 @@ namespace EventTimeKeeper
                     "Shared setting only on Main: " + value);
             var placement = tabs[0].Descendants("slider-setting").Where(e =>
                 new[] { "x", "y", "z", "tilt" }.Contains((string)e.Attribute("value"))).ToArray();
+            Check(placement.Select(e => (string)e.Attribute("text")).SequenceEqual(new[] {
+                "　　左右 (m)", "　　高さ (m)", "　　前方の距離 (m)", "　　傾き (°)" }),
+                "Panel sliders use the same indentation as window options");
             Check(placement.Length == 4 && placement.All(e =>
                 (string)e.Attribute("increment") == ((string)e.Attribute("value") == "tilt" ? "1" : "0.01") &&
                 (string)e.Attribute("apply-on-change") == "true"), "Live placement sliders use centimetres and degrees");
             Check(editor.Descendants().Attributes("value").Select(a => a.Value).OrderBy(v => v)
                 .SequenceEqual(new[] { "enabled", "entry-volume", "minutes", "seconds", "selected" }),
                 "Editor contains only individual settings");
-            Check(list.Descendants().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "edit-row", "delete-row" }),
-                "Each row has edit and delete actions");
+            Check(list.Descendants().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "toggle-row", "edit-row", "delete-row" }),
+                "Each row has separate toggle, edit and delete actions");
             Check(!root.Descendants().Attributes().Any(a => a.Value == "output" || a.Value == "refresh-outputs"),
                 "No device selector or device reload button");
             Check(!editor.Descendants("settings-container").Any(), "Individual editor has no scroll view");
@@ -371,6 +399,18 @@ namespace EventTimeKeeper
 
         private static void CheckSeconds()
         {
+            var quick = new StopwatchSession(new StopwatchConfig());
+            quick.EditAlarm(1, 1, true, "custom.mp3", 125, 35);
+            quick.ToggleEntry(1);
+            Check(!quick.Config.AlarmEnabled && !quick.Alarms[1].Enabled && quick.Alarms[0].Active && quick.Alarms[2].Active,
+                "Row toggle leaves master and other alarms unchanged");
+            quick.SetAlarmEnabled(true);
+            Check(quick.TakeDueAlarm(TimeSpan.FromSeconds(95)) == null, "Disabled row is skipped");
+            quick.ToggleEntry(1);
+            var due = quick.TakeDueAlarm(TimeSpan.FromSeconds(95));
+            Check(due?.TimeLabel == "1分35秒" && due.Volume == 125 && due.SoundFile == "custom.mp3" && quick.Config.AlarmEnabled,
+                "Re-enabled row keeps its time, volume and sound and updates the schedule");
+
             var config = new StopwatchConfig { AlarmEnabled = true };
             var session = new StopwatchSession(config) { SceneName = "MainMenu" };
             Check(session.Alarms.All(a => a.Seconds == 0), "Default announcements start on whole minutes");
@@ -471,6 +511,9 @@ namespace EventTimeKeeper
             string[] names = { "alarm.wav", "休憩 1.OGG", "second.mp3", "ignore.txt", "alarm-2.wav", "alarm-3.wav" };
             try
             {
+                files.Refresh(session);
+                Check(files.FileCount == 0 && !Directory.EnumerateFiles(files.Folder).Any()
+                    && session.Alarms[1].SoundFile == "12min.mp3", "An empty folder stays empty and preserves selections");
                 foreach (string name in names)
                     File.WriteAllBytes(Path.Combine(files.Folder, name), new byte[] { 42 });
                 session.EditAlarm(0, 10, true, names[1]);
@@ -493,28 +536,38 @@ namespace EventTimeKeeper
                 File.Delete(files.Resolve(names[1]));
                 files.Refresh(session);
                 Check(session.Alarms[0].SoundFile == names[0], "Deleted file fallback");
-                string[] clips = { "10min.mp3", "12min.mp3", "15min.mp3", "10min-original.mp3", "12min-natural.mp3" };
+                string[] clips = { "10min.mp3", "12min.mp3", "15min.mp3" };
+                string[] tones = { "chime-1.mp3", "chime-2.mp3", "chime-3.mp3" };
+                foreach (string name in names) File.Delete(Path.Combine(files.Folder, name));
                 try
                 {
-                    foreach (var clip in clips) File.WriteAllBytes(Path.Combine(files.Folder, clip), new byte[] { 42 });
+                    foreach (var clip in clips.Concat(tones)) File.WriteAllBytes(Path.Combine(files.Folder, clip), new byte[] { 42 });
                     var fresh = new StopwatchSession(new StopwatchConfig { AlarmEnabled = true });
                     files.Refresh(fresh);
-                    Check(fresh.Alarms.Select(a => a.SoundFile).SequenceEqual(clips.Take(3)),
+                    Check(fresh.Alarms.Select(a => a.SoundFile).SequenceEqual(clips),
                         "Fresh install assigns one matching MP3 to each preset");
-                    Check(files.Names.Contains(clips[3]) && files.Names.Contains(clips[4]) && files.Names.Contains("alarm.wav"),
-                        "Original, natural and Windows sounds remain selectable");
-                    fresh.EditAlarm(0, 10, true, clips[3], 135);
+                    Check(files.FileCount == 6 && clips.Concat(tones).All(files.Names.Contains),
+                        "Three voice clips and three chimes are selectable without system files");
+                    fresh.EditAlarm(0, 10, true, tones[0], 135);
                     fresh.EditAlarm(1, 12, true, "missing.mp3");
                     fresh.EditAlarm(2, 15, true, "missing.mp3");
                     files.Refresh(fresh);
-                    Check(fresh.Alarms[0].SoundFile == clips[3] && fresh.Alarms[0].Volume == 135,
-                        "Reload keeps user-selected prior recording and volume");
+                    Check(fresh.Alarms[0].SoundFile == tones[0] && fresh.Alarms[0].Volume == 135,
+                        "Reload keeps the selected chime and volume");
                     Check(fresh.Alarms[1].SoundFile == clips[1] && fresh.Alarms[2].SoundFile == clips[2],
                         "Missing selections fall back to their own minute announcements");
+                    File.Delete(files.Resolve(clips[1]));
+                    files.Refresh(fresh);
+                    Check(fresh.Alarms[1].SoundFile == tones[1] && files.FileCount == 5,
+                        "Missing voice falls back to the corresponding bundled chime");
+                    File.Delete(files.Resolve(tones[1]));
+                    files.Refresh(fresh);
+                    Check(files.FileCount == 4 && fresh.Alarms[1].SoundFile == tones[0]
+                        && !File.Exists(Path.Combine(files.Folder, tones[1])), "Reload does not recreate deleted sounds");
                 }
                 finally
                 {
-                    foreach (var clip in clips) File.Delete(Path.Combine(files.Folder, clip));
+                    foreach (var clip in clips.Concat(tones)) File.Delete(Path.Combine(files.Folder, clip));
                 }
             }
             finally

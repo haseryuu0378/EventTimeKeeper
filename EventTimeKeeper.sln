@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 16
 VisualStudioVersion = 16.0.28701.123
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EventTimeKeeper", "EventTimeKeeper.csproj", "{37D63D8F-B52C-4F0F-821D-4932F4358B1C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EventTimeKeeper", "src\EventTimeKeeper\EventTimeKeeper.csproj", "{37D63D8F-B52C-4F0F-821D-4932F4358B1C}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
