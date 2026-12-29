@@ -50,12 +50,14 @@ namespace EventTimeKeeper
 
     public class StopwatchConfig
     {
+        public virtual bool ModEnabled { get; set; } = true;
         public virtual float X { get; set; } = -1.35f;
         public virtual float Y { get; set; } = 0.10f;
         public virtual float Z { get; set; } = 1.75f;
         public virtual float Tilt { get; set; } = 70f;
         public virtual float Yaw { get; set; } = -25f;
         public virtual float Roll { get; set; }
+        public virtual int PanelSizePercent { get; set; } = 100;
         public virtual bool PositionLocked { get; set; } = true;
         public virtual bool ControlsLocked { get; set; }
         public virtual int AlarmVolume { get; set; } = 80;
@@ -76,7 +78,6 @@ namespace EventTimeKeeper
         public virtual int DesktopOpacity { get; set; } = 50;
         public virtual bool AlarmEnabled { get; set; }
         public virtual bool PlayImmediately { get; set; } = true;
-        public virtual string OutputDevice { get; set; } = "";
 
         [UseConverter(typeof(ListConverter<AlarmEntry, AlarmConverter>))]
         public virtual List<AlarmEntry> Alarms { get; set; } = new List<AlarmEntry>
@@ -90,12 +91,14 @@ namespace EventTimeKeeper
     internal sealed class StopwatchSession
     {
         private readonly Stopwatch _timer = new Stopwatch();
+        private bool _resumeOnEnable;
         private readonly HashSet<AlarmEntry> _played = new HashSet<AlarmEntry>();
         internal StopwatchConfig Config { get; }
         internal string SceneName { get; set; }
         internal bool InMenu => SceneName == "MainMenu";
-        internal bool ShowDesktop => Config.DesktopEnabled &&
+        internal bool ShowDesktop => Config.ModEnabled && Config.DesktopEnabled &&
             (InMenu ? Config.DesktopMenu : SceneName == "GameCore" && Config.DesktopGameplay);
+        internal float PanelScale => 0.010f * (Config.PanelSizePercent / 100f);
         internal bool IsRunning => _timer.IsRunning;
         internal TimeSpan Elapsed => _timer.Elapsed;
         internal IReadOnlyList<AlarmEntry> Alarms => Config.Alarms;
@@ -143,6 +146,8 @@ namespace EventTimeKeeper
         internal StopwatchSession(StopwatchConfig config)
         {
             Config = config;
+            int percent = Math.Clamp(config.PanelSizePercent, 70, 130);
+            config.PanelSizePercent = 70 + (percent - 70 + 7) / 15 * 15;
             // Migrate the four original corners and three preset colors once.
             int corner = Math.Max(0, Math.Min(3, config.DesktopCorner));
             if (config.DesktopX < 0) config.DesktopX = corner % 2 == 0 ? 100 : 0;
@@ -165,9 +170,27 @@ namespace EventTimeKeeper
             foreach (var alarm in Alarms) alarm.Minutes = ClampMinutes(alarm.Minutes);
         }
 
+        internal void SetEnabled(bool enabled)
+        {
+            if (Config.ModEnabled == enabled) return;
+            Config.ModEnabled = enabled;
+            _text = null;
+            if (!enabled)
+            {
+                _resumeOnEnable = IsRunning;
+                _timer.Stop();
+                SkipPastAlarms();
+            }
+            else if (_resumeOnEnable)
+            {
+                _resumeOnEnable = false;
+                _timer.Start();
+            }
+        }
+
         internal void ToggleRunning()
         {
-            if (Config.ControlsLocked) return;
+            if (!Config.ModEnabled || Config.ControlsLocked) return;
             _text = null;
             if (IsRunning) _timer.Stop();
             else _timer.Start();
@@ -175,7 +198,7 @@ namespace EventTimeKeeper
 
         internal void Reset()
         {
-            if (IsRunning || Config.ControlsLocked) return;
+            if (!Config.ModEnabled || IsRunning || Config.ControlsLocked) return;
             _timer.Reset();
             _text = null;
             _played.Clear();
@@ -183,10 +206,21 @@ namespace EventTimeKeeper
 
         internal void ToggleAlarm()
         {
-            if (Config.ControlsLocked) return;
-            Config.AlarmEnabled = !Config.AlarmEnabled;
+            if (Config.ModEnabled && !Config.ControlsLocked) SetAlarmEnabled(!Config.AlarmEnabled);
+        }
+
+        internal void SetAlarmEnabled(bool enabled)
+        {
+            if (Config.AlarmEnabled == enabled) return;
+            Config.AlarmEnabled = enabled;
+            SkipPastAlarms();
+        }
+
+        private void SkipPastAlarms()
+        {
+            double minutes = Elapsed.TotalMinutes;
             foreach (var alarm in Alarms)
-                if (Elapsed.TotalMinutes >= alarm.Minutes) _played.Add(alarm);
+                if (minutes >= alarm.Minutes) _played.Add(alarm);
         }
 
         private static int ClampMinutes(int minutes) => Math.Max(1, Math.Min(180, minutes));
@@ -231,7 +265,7 @@ namespace EventTimeKeeper
         // Leave deferred alarms unconsumed until the player can play them, one at a time.
         internal AlarmEntry TakeDueAlarm(TimeSpan elapsed)
         {
-            if (!Config.AlarmEnabled || (!InMenu && !Config.PlayImmediately)) return null;
+            if (!Config.ModEnabled || !Config.AlarmEnabled || (!InMenu && !Config.PlayImmediately)) return null;
             AlarmEntry next = null;
             var minutes = elapsed.TotalMinutes;
             var entries = Alarms;

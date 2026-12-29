@@ -12,7 +12,6 @@ namespace EventTimeKeeper
         private StopwatchSession _session;
         private SoundFiles _files;
         private AudioSource _source;
-        private readonly DeviceOutput _device = new DeviceOutput();
         private bool _preview;
         private bool _busy;
         private float _timeout;
@@ -29,6 +28,7 @@ namespace EventTimeKeeper
 
         private void Update()
         {
+            if (!_session.Config.ModEnabled) return;
             if (_busy && Time.realtimeSinceStartup > _timeout) Silence();
             if (_busy && !_preview) return;
             var next = _session.TakeDueAlarm(_session.Elapsed);
@@ -37,6 +37,7 @@ namespace EventTimeKeeper
 
         internal void Play(AlarmEntry alarm, bool preview)
         {
+            if (!_session.Config.ModEnabled) return;
             var gain = _session.PlaybackGain(alarm);
             if (gain <= 0f)
             {
@@ -47,18 +48,17 @@ namespace EventTimeKeeper
             _preview = preview;
             _busy = true;
             _timeout = Time.realtimeSinceStartup + 15f;
-            StartCoroutine(PlayOnce(_files.Resolve(alarm.SoundFile), _session.Config.OutputDevice, gain));
+            StartCoroutine(PlayOnce(_files.Resolve(alarm.SoundFile), gain));
         }
 
-        private IEnumerator PlayOnce(string path, string output, float gain)
+        private IEnumerator PlayOnce(string path, float gain)
         {
-            yield return LoadAndPlay(path, output, gain);
+            yield return LoadAndPlay(path, gain);
             ReleasePlayback();
         }
 
         private void ReleasePlayback()
         {
-            _device.Dispose();
             _source.Stop();
             if (_source.clip != null) Destroy(_source.clip);
             _source.clip = null;
@@ -77,7 +77,7 @@ namespace EventTimeKeeper
             ReleasePlayback();
         }
 
-        private IEnumerator LoadAndPlay(string path, string output, float gain)
+        private IEnumerator LoadAndPlay(string path, float gain)
         {
             var fallback = _files.Resolve("alarm.wav");
             while (true)
@@ -107,18 +107,10 @@ namespace EventTimeKeeper
                             if (_source.clip != null && _source.clip.loadState != AudioDataLoadState.Failed)
                             {
                                 _timeout = Time.realtimeSinceStartup + _source.clip.length + 5f;
-                                if (string.IsNullOrEmpty(output))
-                                {
-                                    _source.volume = Mathf.Min(gain, 1f);
-                                    if (gain > 1f) BoostGameClip(gain);
-                                    _source.Play();
-                                    while (_source.isPlaying) yield return null;
-                                }
-                                else
-                                {
-                                    PlayOnDevice(_source.clip, output, gain);
-                                    while (_device.Playing) yield return null;
-                                }
+                                _source.volume = Mathf.Min(gain, 1f);
+                                if (gain > 1f) BoostGameClip(gain);
+                                _source.Play();
+                                while (_source.isPlaying) yield return null;
                                 yield break;
                             }
                             if (_source.clip != null) Destroy(_source.clip);
@@ -142,7 +134,7 @@ namespace EventTimeKeeper
                 var samples = new float[checked(clip.samples * clip.channels)];
                 if (!clip.GetData(samples, 0)) throw new InvalidOperationException("Cannot read alarm data.");
                 for (int i = 0; i < samples.Length; i++)
-                    samples[i] = DeviceOutput.ApplyGain(samples[i], gain);
+                    samples[i] = AudioGain.Apply(samples[i], gain);
                 boosted = AudioClip.Create("EventTimeKeeper", clip.samples, clip.channels, clip.frequency, false);
                 if (!boosted.SetData(samples, 0)) throw new InvalidOperationException("Cannot boost alarm.");
                 _source.clip = boosted;
@@ -152,21 +144,6 @@ namespace EventTimeKeeper
             {
                 if (boosted != null) Destroy(boosted);
                 Plugin.Log.Warn("Using original alarm at 100%: " + ex.Message);
-            }
-        }
-
-        private void PlayOnDevice(AudioClip clip, string output, float gain)
-        {
-            try
-            {
-                var samples = new float[checked(clip.samples * clip.channels)];
-                if (!clip.GetData(samples, 0)) throw new InvalidOperationException("Cannot read audio samples.");
-                _device.Play(output, samples, clip.channels, clip.frequency, gain);
-            }
-            catch (Exception ex)
-            {
-                // A missing private output must not redirect the alarm into the game mix.
-                Plugin.Log.Warn("Alarm output: " + ex.Message);
             }
         }
 

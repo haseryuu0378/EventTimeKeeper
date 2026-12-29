@@ -22,9 +22,13 @@ namespace EventTimeKeeper
             var tabs = root.Elements("tab").ToArray();
             Check(tabs.Select(t => (string)t.Attribute("tab-name")).SequenceEqual(new[] { "Main", "アラーム" }),
                 "Main and alarm tabs");
+            Check(tabs[0].Element("settings-container").Elements().Take(2).Select(e => (string)e.Attribute("value"))
+                .SequenceEqual(new[] { "mod-enabled", "alarm-enabled" }), "Master and alarm switches first on Main");
+            Check(tabs[0].Descendants("text").Any(e => ((string)e.Attribute("text"))?.Contains("AivisSpeech: まお") == true),
+                "Default voice credit on Main");
             var list = tabs[1].Descendants("custom-list").Single();
             var editor = tabs[1].Descendants().Single(e => (string)e.Attribute("id") == "editor");
-            foreach (var value in new[] { "output", "alarm-volume", "immediate", "camera-panel" })
+            foreach (var value in new[] { "alarm-volume", "immediate", "camera-panel", "panel-size" })
                 Check(root.Descendants().Single(e => (string)e.Attribute("value") == value).Ancestors().Contains(tabs[0]),
                     "Shared setting only on Main: " + value);
             Check(editor.Descendants().Attributes("value").Select(a => a.Value).OrderBy(v => v)
@@ -32,13 +36,19 @@ namespace EventTimeKeeper
                 "Editor contains only individual settings");
             Check(list.Descendants().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "edit-row", "delete-row" }),
                 "Each row has edit and delete actions");
-            var volume = editor.Descendants().Single(e => (string)e.Attribute("id") == "playback-volume");
-            Check((string)volume.Parent.Attribute("size-delta") == "0 8" &&
-                volume.Parent.ElementsAfterSelf().First().Descendants().Any(e => (string)e.Attribute("on-click") == "preview"),
-                "Compact volume row directly above preview");
+            Check(!root.Descendants().Attributes().Any(a => a.Value == "output" || a.Value == "refresh-outputs"),
+                "No device selector or device reload button");
+            Check(!editor.Descendants("settings-container").Any(), "Individual editor has no scroll view");
+            var rows = editor.Element("vertical").Elements().ToArray();
+            Check(rows.Length == 6 && rows.Sum(r => (int)r.Attribute("pref-height")) <= 46,
+                "Four settings, status and actions fit in six compact rows");
+            Check(rows[4].Elements().Attributes("id").Select(a => a.Value).SequenceEqual(new[] { "playback-volume", "reload-status" }),
+                "Volume and sound count share a row");
+            Check(rows[5].Elements().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "preview", "silence", "refresh-files" }),
+                "All preview and reload actions share the last row");
         }
 
-        private static void Main(string[] args)
+        private static void Main()
         {
             CheckSettingsLayout();
             var config = new StopwatchConfig();
@@ -46,7 +56,6 @@ namespace EventTimeKeeper
             var due = TimeSpan.FromMinutes(10);
             Check(session.Alarms.Select(a => a.Minutes).SequenceEqual(new[] { 10, 12, 15 }), "Three default times");
             Check(session.Alarms.All(a => a.Enabled) && session.Alarms.Select(a => a.SoundFile).Distinct().Count() == 3, "Three enabled sounds");
-            Check(config.OutputDevice == "", "Default game audio");
             Check(!session.IsRunning && session.Elapsed == TimeSpan.Zero, "Initially stopped");
             Check(session.TakeDueAlarm(due) == null, "Disabled by default");
             session.ToggleRunning();
@@ -111,9 +120,9 @@ namespace EventTimeKeeper
             session.ToggleAlarm();
             Check(session.TakeDueAlarm(late) == null, "Master switch");
             CheckFiles(new StopwatchSession(new StopwatchConfig()));
-            CheckDevices(args.FirstOrDefault());
             CheckSettings();
             CheckDesktop();
+            CheckSwitches();
             CheckPanel();
             CheckLocksAndVolume();
             CheckIndividualVolume();
@@ -154,6 +163,43 @@ namespace EventTimeKeeper
             Check(converter.FromValue(legacy, config).Volume == 300, "Stored volume limited to slider range");
         }
 
+        private static void CheckSwitches()
+        {
+            var config = new StopwatchConfig();
+            var session = new StopwatchSession(config) { SceneName = "MainMenu" };
+            Check(config.ModEnabled && !config.AlarmEnabled, "Mod on and notifications off by default");
+            session.ToggleRunning();
+            session.SetAlarmEnabled(true);
+            Thread.Sleep(10);
+            session.SetEnabled(false);
+            var paused = session.Elapsed;
+            session.ToggleRunning();
+            session.Reset();
+            session.ToggleAlarm();
+            Thread.Sleep(10);
+            Check(!session.IsRunning && session.Elapsed == paused && paused > TimeSpan.Zero &&
+                config.AlarmEnabled && !session.ShowDesktop, "Master off pauses timing and hides display without losing settings");
+            session.SceneName = "GameCore";
+            Check(!session.ShowDesktop && session.TakeDueAlarm(TimeSpan.FromMinutes(15)) == null,
+                "No clock or notifications in gameplay while disabled");
+            session.SetEnabled(true);
+            Check(session.IsRunning && session.Elapsed >= paused && session.ShowDesktop, "Resume only a previously running timer");
+            session.SetAlarmEnabled(false);
+            Check(session.IsRunning && session.ShowDesktop && session.Alarms.All(a => a.Enabled) &&
+                session.TakeDueAlarm(TimeSpan.FromMinutes(15)) == null, "Alarm off keeps timer and individual settings");
+            session.ToggleAlarm();
+            Check(config.AlarmEnabled, "Panel and Main share alarm state");
+            session.ToggleRunning();
+            session.SetEnabled(false);
+            session.SetEnabled(true);
+            Check(!session.IsRunning, "Stopped timer remains stopped");
+            config.ModEnabled = false;
+            var restarted = new StopwatchSession(config) { SceneName = "MainMenu" };
+            Check(!restarted.ShowDesktop && !restarted.IsRunning, "Saved master off survives restart");
+            restarted.SetEnabled(true);
+            Check(restarted.ShowDesktop && !restarted.IsRunning, "Re-enable after restart does not start a new timer");
+        }
+
         private static void CheckPanel()
         {
             var config = new StopwatchConfig();
@@ -162,6 +208,17 @@ namespace EventTimeKeeper
                 "Default panel faces the player from the left");
             Check(config.Y - 0.17 * Math.Cos(config.Tilt * Math.PI / 180) > 0.035,
                 "Tilted panel clears the floor");
+            Check(config.PanelSizePercent == 100 && session.PanelScale == 0.010f, "Existing panel scale by default");
+            foreach (int percent in new[] { 70, 85, 100, 115, 130 })
+            {
+                config.PanelSizePercent = percent;
+                Check(Math.Abs(session.PanelScale * 10000 - percent) < 0.001 && config.DesktopSize == 1 &&
+                    config.Y - 17 * session.PanelScale * Math.Cos(config.Tilt * Math.PI / 180) > 0,
+                    $"Panel size {percent}% keeps desktop size and clears the floor");
+            }
+            Check(new StopwatchSession(new StopwatchConfig { PanelSizePercent = -1 }).Config.PanelSizePercent == 70 &&
+                new StopwatchSession(new StopwatchConfig { PanelSizePercent = 300 }).Config.PanelSizePercent == 130,
+                "Clamp saved sizes to supported range");
             Check(!config.ShowPanelInCameras, "Camera panel hidden by default");
             session.SceneName = "MainMenu";
             config.ShowPanelInCameras = true;
@@ -196,11 +253,11 @@ namespace EventTimeKeeper
             config.ControlsLocked = false;
             session.Reset();
             Check(session.Elapsed == TimeSpan.Zero, "Unlocked reset succeeds");
-            Check(config.AlarmVolume == 80 && DeviceOutput.ApplyGain(0.5f, 0.8f) == 0.4f, "Previous playback level preserved");
-            Check(DeviceOutput.ApplyGain(-1, 0) == 0 && DeviceOutput.ApplyGain(1, 1) == 1, "Mute and unity gain");
-            Check(DeviceOutput.ApplyGain(0.125f, 3) == 0.375f && DeviceOutput.ApplyGain(-0.125f, 3) == -0.375f,
+            Check(config.AlarmVolume == 80 && AudioGain.Apply(0.5f, 0.8f) == 0.4f, "Previous playback level preserved");
+            Check(AudioGain.Apply(-1, 0) == 0 && AudioGain.Apply(1, 1) == 1, "Mute and unity gain");
+            Check(AudioGain.Apply(0.125f, 3) == 0.375f && AudioGain.Apply(-0.125f, 3) == -0.375f,
                 "Boost quiet audio");
-            Check(DeviceOutput.ApplyGain(1, 3) < 1 && DeviceOutput.ApplyGain(-1, 3) > -1, "Limit peaks");
+            Check(AudioGain.Apply(1, 3) < 1 && AudioGain.Apply(-1, 3) > -1, "Limit peaks");
             Check(new StopwatchSession(new StopwatchConfig { AlarmVolume = 500 }).Config.AlarmVolume == 300
                 && new StopwatchSession(new StopwatchConfig { AlarmVolume = -1 }).Config.AlarmVolume == 0, "Volume bounds");
         }
@@ -308,24 +365,6 @@ namespace EventTimeKeeper
             copy.Alarms.Clear();
             Check(converter.FromValue(converter.ToValue(copy.Alarms, copy), config).Count == 0,
                 "Empty list round-trip");
-        }
-
-        private static void CheckDevices(string testDevice)
-        {
-            var devices = DeviceOutput.Enumerate();
-            Check(devices.All(d => !string.IsNullOrEmpty(d.Id) && !string.IsNullOrEmpty(d.Name)),
-                $"Named outputs ({devices.Count})");
-            using var output = new DeviceOutput();
-            try
-            {
-                output.Play("missing", new float[480], 1, 48000, 0);
-                throw new Exception("Unexpected fallback");
-            }
-            catch (InvalidOperationException) { Check(!output.Playing, "No fallback on disconnect"); }
-            if (string.IsNullOrWhiteSpace(testDevice)) return;
-            var selected = devices.Single(d => d.Name.Contains(testDevice));
-            output.Play(selected.Id, new float[4800], 2, 48000, 0f);
-            Check(SpinWait.SpinUntil(() => !output.Playing, 2000), "Silent stereo buffer completed");
         }
 
         private static void CheckFiles(StopwatchSession session)

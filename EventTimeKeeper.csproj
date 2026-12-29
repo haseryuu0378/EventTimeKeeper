@@ -4,8 +4,10 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>EventTimeKeeper</AssemblyName>
     <RootNamespace>EventTimeKeeper</RootNamespace>
-    <Version>0.11.0</Version>
+    <Version>0.12.0</Version>
     <Product>EventTimeKeeper</Product>
+    <Authors>haseryuu0378</Authors>
+    <Copyright>Copyright (c) 2026 haseryuu0378</Copyright>
     <AssemblyTitle>EventTimeKeeper</AssemblyTitle>
     <Description>VR menu stopwatch with a synchronized desktop clock and alarms.</Description>
     <Nullable>disable</Nullable>
@@ -33,6 +35,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Tests\**\*.cs" />
+    <EmbeddedResource Include="CREDITS.md" LogicalName="EventTimeKeeper.CREDITS.md" />
     <EmbeddedResource Include="Clock.bsml" LogicalName="EventTimeKeeper.Clock.bsml" />
     <EmbeddedResource Include="Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
     <EmbeddedResource Include="manifest.json" LogicalName="EventTimeKeeper.manifest.json" />

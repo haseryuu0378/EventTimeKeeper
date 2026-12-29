@@ -56,7 +56,7 @@ namespace EventTimeKeeper
                 _screen = FloatingScreen.CreateFloatingScreen(
                     new Vector2(118f, 34f), false, _settings.Position, _settings.Rotation, 0f, true);
                 _screen.transform.SetParent(transform, true);
-                _screen.transform.localScale = Vector3.one * 0.010f;
+                _screen.transform.localScale = Vector3.one * _timer.PanelScale;
                 var markup = Utilities.GetResourceContent(
                     typeof(StopwatchController).Assembly, "EventTimeKeeper.Clock.bsml");
                 BSMLParser.Instance.Parse(markup, _screen.gameObject, this);
@@ -75,6 +75,7 @@ namespace EventTimeKeeper
                 _settings.PositionChanged += MoveScreen;
                 _settings.AlarmChanged += UpdateAlarm;
                 ConfigureCameras();
+                _screen.gameObject.SetActive(_timer.Config.ModEnabled);
             }
             catch (Exception ex)
             {
@@ -112,7 +113,7 @@ namespace EventTimeKeeper
 
         private void BeforeCamera(Camera camera)
         {
-            if (_panelCanvas == null) return;
+            if (_panelCanvas == null || !_timer.Config.ModEnabled) return;
             bool show = _timer.Config.ShowPanelInCameras;
             if (camera.stereoEnabled && _headsetLayer >= 0 && (camera.cullingMask & (1 << _headsetLayer)) != 0)
                 _headsetReady = true;
@@ -163,6 +164,7 @@ namespace EventTimeKeeper
         private void MoveScreen()
         {
             _screen.transform.SetPositionAndRotation(_settings.Position, _settings.Rotation);
+            _screen.transform.localScale = Vector3.one * _timer.PanelScale;
         }
 
         private void Grabbed(object sender, FloatingScreenHandleEventArgs args)
@@ -225,6 +227,7 @@ namespace EventTimeKeeper
         {
             if (_timer.Config.ControlsLocked) return;
             _timer.ToggleAlarm();
+            _settings.SyncAlarmSwitch();
             if (!_timer.Config.AlarmEnabled) _player.Silence();
             UpdateAlarm();
         }
@@ -249,7 +252,14 @@ namespace EventTimeKeeper
 
         private void Update()
         {
-            if (_time != null) RenderTime();
+            if (_screen == null || _time == null) return;
+            bool enabled = _timer.Config.ModEnabled;
+            if (_screen.gameObject.activeSelf != enabled)
+            {
+                _screen.gameObject.SetActive(enabled);
+                if (enabled) RefreshControls();
+            }
+            if (enabled) RenderTime();
         }
 
         private void RenderTime()

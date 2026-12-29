@@ -21,6 +21,38 @@ namespace EventTimeKeeper
 
         [UIParams] private BSMLParserParams _parser = null;
 
+        [UIValue("mod-enabled")]
+        private bool ModEnabled
+        {
+            get => _config.ModEnabled;
+            set
+            {
+                if (_updating || _config.ModEnabled == value) return;
+                _session.SetEnabled(value);
+                if (!value) _player.Silence();
+            }
+        }
+
+        [UIComponent("alarm-master")] private ToggleSetting _alarmMaster = null;
+
+        [UIValue("alarm-enabled")]
+        private bool AlarmEnabled
+        {
+            get => _config.AlarmEnabled;
+            set
+            {
+                if (_updating || _config.AlarmEnabled == value) return;
+                _session.SetAlarmEnabled(value);
+                if (!value) _player.Silence();
+                AlarmChanged?.Invoke();
+            }
+        }
+
+        internal void SyncAlarmSwitch()
+        {
+            if (_alarmMaster != null) _alarmMaster.ReceiveValue();
+        }
+
         [UIValue("alarm-volume")]
         private int AlarmVolume
         {
@@ -59,6 +91,18 @@ namespace EventTimeKeeper
             float percent = _session.PlaybackGain(Current) * 100f;
             string note = percent == 0f ? "（消音）" : percent >= 300f ? "（上限）" : "";
             _playbackVolume.text = $"再生音量  {percent:0.##}%{note}";
+        }
+
+        [UIValue("panel-size")]
+        private int PanelSize
+        {
+            get => _config.PanelSizePercent;
+            set
+            {
+                if (_updating || _config.PanelSizePercent == value) return;
+                _config.PanelSizePercent = value;
+                PositionChanged?.Invoke();
+            }
         }
 
         [UIValue("camera-panel")]
@@ -189,7 +233,6 @@ namespace EventTimeKeeper
         [UIComponent("alarm-list")] private CustomCellListTableData _alarms = null;
         [UIComponent("enabled-toggle")] private ToggleSetting _enabled = null;
         [UIComponent("minutes-slider")] private SliderSetting _minutes = null;
-        [UIComponent("output-list")] private DropDownListSetting _output = null;
 
         // The custom-list template binds to an individual row, not to ModSettings.
         private sealed class AlarmRow
@@ -202,7 +245,10 @@ namespace EventTimeKeeper
             {
                 _owner = owner;
                 _index = index;
-                Label = $"#{index + 1}     {alarm.Minutes}分     {(alarm.Enabled ? "ON" : "OFF")}     {alarm.Volume}%";
+                string status = alarm.Enabled ? "<color=#60FFB5>[ON]</color>" : "<color=#FFB467>[OFF]</color>";
+                string details = $"#{index + 1}     {alarm.Minutes}分     {alarm.Volume}%";
+                if (!alarm.Enabled) details = $"<color=#ADB5C5>{details}</color>";
+                Label = $"<b>{status}</b>      {details}";
             }
 
             [UIAction("edit-row")] private void Edit() => _owner.Edit(_index);
@@ -233,7 +279,8 @@ namespace EventTimeKeeper
             _confirmation.SetActive(false);
             _overview.SetActive(true);
             int count = _session.Alarms.Count;
-            _count.text = $"アラーム  {count} 件";
+            int enabled = _session.Alarms.Count(a => a.Enabled);
+            _count.text = $"アラーム  {count} 件    ON  {enabled} 件";
             _empty.gameObject.SetActive(count == 0);
             _alarms.Data = Rows;
             _alarms.TableView.ReloadData();
@@ -322,39 +369,6 @@ namespace EventTimeKeeper
             set => ChangeAlarm(value, Enabled, Selected);
         }
 
-        [UIValue("outputs")]
-        private List<DeviceOutput.Endpoint> Outputs { get; set; }
-
-        [UIValue("output")]
-        private DeviceOutput.Endpoint Output
-        {
-            get => Outputs.FirstOrDefault(d => d.Id == _config.OutputDevice) ?? Outputs[0];
-            set
-            {
-                if (_updating || value == null || _config.OutputDevice == value.Id) return;
-                _player.Silence();
-                _config.OutputDevice = value.Id;
-            }
-        }
-
-        [UIAction("refresh-outputs")]
-        private void ReloadOutputs()
-        {
-            _updating = true;
-            try { RefreshOutputs(); }
-            finally { _updating = false; }
-        }
-
-        private void RefreshOutputs()
-        {
-            Outputs = new List<DeviceOutput.Endpoint> { new DeviceOutput.Endpoint { Id = "", Name = "ゲーム音" } };
-            try { Outputs.AddRange(DeviceOutput.Enumerate()); }
-            catch (Exception ex) { Plugin.Log.Warn("Cannot list audio devices: " + ex.Message); }
-            if (!string.IsNullOrEmpty(_config.OutputDevice) && Outputs.All(d => d.Id != _config.OutputDevice))
-                Outputs.Add(new DeviceOutput.Endpoint { Id = _config.OutputDevice, Name = "未接続（消音）" });
-            if (_output != null) RefreshChoices(_output, Outputs);
-        }
-
         [UIValue("immediate")]
         private bool Immediate
         {
@@ -377,14 +391,8 @@ namespace EventTimeKeeper
 
         [UIComponent("reload-status")] private TMPro.TMP_Text _reloadStatus = null;
 
-        internal void RefreshFiles()
-        {
-            ReloadOutputs();
-            ReloadSounds();
-        }
-
         [UIAction("refresh-files")]
-        private void ReloadSounds()
+        internal void RefreshFiles()
         {
             if (_index >= _session.Alarms.Count) _index = -1;
             _updating = true;
@@ -405,6 +413,11 @@ namespace EventTimeKeeper
         [UIAction("preview")]
         private void Preview()
         {
+            if (!_config.ModEnabled)
+            {
+                _reloadStatus.text = "全機能 OFF";
+                return;
+            }
             if (Current != null) _player.Play(Current, true);
         }
 
