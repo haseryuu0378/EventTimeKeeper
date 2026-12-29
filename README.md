@@ -1,4 +1,4 @@
-# EventTimeKeeper 0.12.0
+# EventTimeKeeper 0.12.1
 
 イベントの持ち時間を計測し、複数のタイミングでアラームを鳴らせます。DLL は `EventTimeKeeper.dll`、設定は `UserData\EventTimeKeeper.json`、音声フォルダは `UserData\EventTimeKeeper` です。
 
@@ -14,7 +14,8 @@ BSManager の Beat Saber 1.40.8 向けのストップウォッチです。VR メ
 
 メニュー左前方の床に時計があります。選曲からプレイへ入るとパネルは消えます。計測中はプレイやロード中も実時間で進み、停止中なら同じ値を保ちます。ゲームを終了すると計測値は消えます。
 
-- 右上の白い鍵は位置固定を示します。押すと鍵が開き、数字が黄色に変わります。数字にポインターを合わせてトリガーを押したまま移動し、離すと位置と向きが保存されます。固定するにはもう一度鍵を押します。移動範囲は設定の位置スライダーと共通です。
+- 右上の白い鍵は位置固定を示します。押すと鍵が開き、数字が黄色に変わります。数字にポインターを合わせてトリガーを押したまま移動し、離すと位置と向きが保存されます。右上の鍵と「Main」の「ゲーム内パネルの位置を固定」は連動します。移動中に固定を ON にした場合は、トリガーを離すと固定されます。
+- 移動中は「Main」の左右・高さ・前方の距離・傾きが追従します。スライダーの目盛りは 1 cm・1° 刻みです。トリガーを離すと範囲内の位置と向きを目盛りに丸めずに保存します。固定中もスライダーで微調整できます。
 - 左下の LOCK を押すと、START／STOP・RESET・ALARM の操作が無効になります。計測と通知は続きます。UNLOCK で解除できます。位置固定とは別に切り替えられ、両方の状態を保存します。
 - START で計測を始めると同じボタンが STOP に切り替わります。停止した後、もう一度 START を押すと続きから再開します。
 - RESET で停止中の計測値と通知済みの状態をクリアします。
@@ -106,5 +107,8 @@ dotnet run --project .\Tests\Checks.csproj -c Release
 ## ライセンス
 
 EventTimeKeeper © 2026 haseryuu0378
+
+- **Mod 本体**（ソースコード・DLL）には [MIT ライセンス](LICENSE) を適用します。
+- **同梱 MP3 9本**には[音声の利用条件](AUDIO-LICENSE.md)を適用します。配信・動画で使用できます。音声単体での再配布は禁止します。
 
 [BSIPA](https://github.com/nike4613/BeatSaber-IPA-Reloaded) と [BeatSaberMarkupLanguage](https://github.com/monkeymanboy/BeatSaberMarkupLanguage) は別途導入してください。各プロジェクトのライセンスが適用されます。ゲーム本体、依存 Mod、Windows の通知音は配布 ZIP に含まれません。

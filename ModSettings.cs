@@ -15,6 +15,7 @@ namespace EventTimeKeeper
         private readonly StopwatchSession _session;
         private readonly AlarmPlayer _player;
         private readonly SoundFiles _files;
+        private ModSettings _peer;
         private StopwatchConfig _config => _session.Config;
         internal event Action AlarmChanged;
         internal event Action PositionChanged;
@@ -212,7 +213,8 @@ namespace EventTimeKeeper
 
         internal ModSettings CreateShortcutView()
         {
-            var view = new ModSettings(_session, _player, _files);
+            var view = new ModSettings(_session, _player, _files) { _peer = this };
+            _peer = view;
             view.PositionChanged += () => PositionChanged?.Invoke();
             view.AlarmChanged += () => AlarmChanged?.Invoke();
             return view;
@@ -427,29 +429,71 @@ namespace EventTimeKeeper
         internal Vector3 Position => new Vector3(X, Y, Z);
         internal Quaternion Rotation => Quaternion.Euler(Tilt, _config.Yaw, _config.Roll);
 
+        [UIComponent("position-lock-toggle")] private ToggleSetting _positionLock = null;
+
+        [UIValue("position-locked")]
+        internal bool PositionLocked
+        {
+            get => _config.PositionLocked;
+            set
+            {
+                if (_updating || _config.PositionLocked == value) return;
+                _config.PositionLocked = value;
+                RefreshPositionLock();
+                _peer?.RefreshPositionLock();
+            }
+        }
+
+        private void RefreshPositionLock()
+        {
+            if (_positionLock == null) return;
+            _updating = true;
+            try { _positionLock.ReceiveValue(); }
+            finally { _updating = false; }
+        }
+
+        private static Vector3 ClampPosition(Vector3 position) => new Vector3(
+            Mathf.Clamp(position.x, -3f, 3f), Mathf.Clamp(position.y, 0.01f, 2.51f), Mathf.Clamp(position.z, 0.5f, 4f));
+
+        // Preview the live transform without committing slider rounding or moving the handle.
+        internal void PreviewPlacement(Vector3 position, Quaternion rotation)
+        {
+            var clamped = ClampPosition(position);
+            float tilt = Mathf.DeltaAngle(0f, rotation.eulerAngles.x);
+            ShowPlacement(clamped, tilt);
+            _peer?.ShowPlacement(clamped, tilt);
+        }
+
         internal void SavePlacement(Vector3 position, Quaternion rotation)
         {
+            var clamped = ClampPosition(position);
             var angles = rotation.eulerAngles;
-            _config.X = Mathf.Clamp(position.x, -3f, 3f);
-            _config.Y = Mathf.Clamp(position.y, 0.01f, 2.51f);
-            _config.Z = Mathf.Clamp(position.z, 0.5f, 4f);
+            _config.X = clamped.x;
+            _config.Y = clamped.y;
+            _config.Z = clamped.z;
             _config.Tilt = Mathf.DeltaAngle(0f, angles.x);
             _config.Yaw = angles.y;
             _config.Roll = angles.z;
-            PositionChanged?.Invoke();
-            RefreshPlacement();
+            ShowPlacement(clamped, _config.Tilt);
+            PlacementChanged();
         }
 
-        private void RefreshPlacement()
+        private void PlacementChanged()
+        {
+            _peer?.ShowPlacement(Position, Tilt);
+            PositionChanged?.Invoke();
+        }
+
+        private void ShowPlacement(Vector3 position, float tilt)
         {
             if (_xSlider == null) return;
             _updating = true;
             try
             {
-                _xSlider.ReceiveValue();
-                _ySlider.ReceiveValue();
-                _zSlider.ReceiveValue();
-                _tiltSlider.ReceiveValue();
+                _xSlider.Value = position.x;
+                _ySlider.Value = position.y;
+                _zSlider.Value = position.z;
+                _tiltSlider.Value = tilt;
             }
             finally { _updating = false; }
         }
@@ -458,28 +502,28 @@ namespace EventTimeKeeper
         private float X
         {
             get => _config.X;
-            set { if (!_updating) { _config.X = value; PositionChanged?.Invoke(); } }
+            set { if (!_updating) { _config.X = value; PlacementChanged(); } }
         }
 
         [UIValue("y")]
         private float Y
         {
             get => _config.Y;
-            set { if (!_updating) { _config.Y = value; PositionChanged?.Invoke(); } }
+            set { if (!_updating) { _config.Y = value; PlacementChanged(); } }
         }
 
         [UIValue("z")]
         private float Z
         {
             get => _config.Z;
-            set { if (!_updating) { _config.Z = value; PositionChanged?.Invoke(); } }
+            set { if (!_updating) { _config.Z = value; PlacementChanged(); } }
         }
 
         [UIValue("tilt")]
         private float Tilt
         {
             get => _config.Tilt;
-            set { if (!_updating) { _config.Tilt = value; PositionChanged?.Invoke(); } }
+            set { if (!_updating) { _config.Tilt = value; PlacementChanged(); } }
         }
 
         [UIAction("defaults")]

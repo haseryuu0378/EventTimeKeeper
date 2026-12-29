@@ -19,6 +19,7 @@ namespace EventTimeKeeper
         private Action _registerSettings;
         private FloatingScreen _screen;
         private bool _dragging;
+        private bool _positionLocked;
         private PadlockIcon _padlock;
         private string _lastTime;
 
@@ -179,22 +180,23 @@ namespace EventTimeKeeper
             _dragging = false;
             _positionLock.interactable = true;
             _settings.SavePlacement(args.Position, args.Rotation);
+            UpdatePositionLock();
         }
 
         [UIAction("toggle-position")]
         private void TogglePosition()
         {
             if (_dragging) return;
-            _timer.Config.PositionLocked = !_timer.Config.PositionLocked;
+            _settings.PositionLocked = !_settings.PositionLocked;
             UpdatePositionLock();
         }
 
         private void UpdatePositionLock()
         {
-            bool locked = _timer.Config.PositionLocked;
-            _screen.ShowHandle = !locked;
-            _time.color = locked ? new Color32(103, 244, 255, 255) : new Color32(255, 214, 97, 255);
-            _padlock.SetLocked(locked);
+            _positionLocked = _settings.PositionLocked;
+            _screen.ShowHandle = !_positionLocked;
+            _time.color = _positionLocked ? new Color32(103, 244, 255, 255) : new Color32(255, 214, 97, 255);
+            _padlock.SetLocked(_positionLocked);
         }
 
         [UIAction("toggle-controls")]
@@ -253,6 +255,7 @@ namespace EventTimeKeeper
         private void Update()
         {
             if (_screen == null || _time == null) return;
+            if (!_dragging && _positionLocked != _settings.PositionLocked) UpdatePositionLock();
             bool enabled = _timer.Config.ModEnabled;
             if (_screen.gameObject.activeSelf != enabled)
             {
@@ -260,6 +263,14 @@ namespace EventTimeKeeper
                 if (enabled) RefreshControls();
             }
             if (enabled) RenderTime();
+        }
+
+        // BSML moves the handle in Update. Read the resulting pose afterwards.
+        private void LateUpdate()
+        {
+            if (!_dragging || _screen == null || !_timer.Config.ModEnabled) return;
+            var panel = _screen.transform;
+            _settings.PreviewPlacement(panel.position, panel.rotation);
         }
 
         private void RenderTime()

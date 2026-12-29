@@ -30,19 +30,25 @@
       <color-setting text="PCの文字色" value="desktop-color" apply-on-change="true" />
       <color-setting text="PCの背景色" value="desktop-background" apply-on-change="true" hover-hint="背景を表示するには不透明度を上げてください。" />
       <slider-setting text="PCの背景の不透明度 (%)" value="desktop-opacity" min="0" max="100" increment="5" integer-only="true" apply-on-change="true" />
-      <slider-setting id="x-slider" text="VRの左右 (m)" value="x" min="-3" max="3" increment="0.05" apply-on-change="true" />
-      <slider-setting id="y-slider" text="高さ (m)" value="y" min="0.01" max="2.51" increment="0.025" apply-on-change="true" />
-      <slider-setting id="z-slider" text="前方の距離 (m)" value="z" min="0.5" max="4" increment="0.05" apply-on-change="true" />
-      <slider-setting id="tilt-slider" text="傾き (°)" value="tilt" min="-180" max="180" increment="5" apply-on-change="true" />
+      <toggle-setting id="position-lock-toggle" text="ゲーム内パネルの位置を固定" value="position-locked" apply-on-change="true"
+                      hover-hint="右上の鍵と連動します。OFF で数字をつかんで移動できます。位置スライダーは固定中も使えます。" />
+      <slider-setting id="x-slider" text="VRの左右 (m)" value="x" min="-3" max="3" increment="0.01" apply-on-change="true" />
+      <slider-setting id="y-slider" text="高さ (m)" value="y" min="0.01" max="2.51" increment="0.01" apply-on-change="true" />
+      <slider-setting id="z-slider" text="前方の距離 (m)" value="z" min="0.5" max="4" increment="0.01" apply-on-change="true" />
+      <slider-setting id="tilt-slider" text="傾き (°)" value="tilt" min="-180" max="180" increment="1" apply-on-change="true" />
       <horizontal child-align="MiddleCenter">
         <button text="表示位置を初期値に戻す" on-click="defaults" />
       </horizontal>
       <horizontal child-align="MiddleCenter" vertical-fit="Unconstrained" size-delta="0 7" child-control-height="false">
-        <text text="EventTimeKeeper   © 2026 haseryuu0378" align="Center" font-size="3.1" font-color="#B5C4D8"
+        <text text="EventTimeKeeper   © 2026 haseryuu0378   /   MIT License" align="Center" font-size="3.1" font-color="#B5C4D8"
               word-wrapping="false" size-delta="90 6" />
       </horizontal>
       <horizontal child-align="MiddleCenter" vertical-fit="Unconstrained" size-delta="0 6" child-control-height="false">
         <text text="初期音声（10・12・15分）  AivisSpeech: まお" align="Center" font-size="3.1" font-color="#B5C4D8"
+              word-wrapping="false" size-delta="90 6" />
+      </horizontal>
+      <horizontal child-align="MiddleCenter" vertical-fit="Unconstrained" size-delta="0 6" child-control-height="false">
+        <text text="同梱音声　配信・動画での使用可 ／ 音声単体の再配布禁止" align="Center" font-size="2.9" font-color="#B5C4D8"
               word-wrapping="false" size-delta="90 6" />
       </horizontal>
     </settings-container>

@@ -2,6 +2,8 @@
 
 © 2026 haseryuu0378
 
+Mod 本体は [MIT ライセンス](LICENSE) です。[同梱音声の利用条件](AUDIO-LICENSE.md) は初期音声と追加サンプルの全9本に適用します。配信・動画で使用できます。音声単体での再配布は禁止します。
+
 ## 音声クレジット
 
 初期設定のアラーム音声（10分・12分・15分）には [AivisSpeech: まお](https://hub.aivis-project.com/aivm-models/a59cb814-0083-4369-8542-f51a29e72af7) を使用しています。

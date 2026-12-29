@@ -4,7 +4,8 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>EventTimeKeeper</AssemblyName>
     <RootNamespace>EventTimeKeeper</RootNamespace>
-    <Version>0.12.0</Version>
+    <Version>0.12.1</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Product>EventTimeKeeper</Product>
     <Authors>haseryuu0378</Authors>
     <Copyright>Copyright (c) 2026 haseryuu0378</Copyright>
@@ -35,6 +36,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Tests\**\*.cs" />
+    <EmbeddedResource Include="LICENSE" LogicalName="EventTimeKeeper.LICENSE" />
+    <EmbeddedResource Include="AUDIO-LICENSE.md" LogicalName="EventTimeKeeper.AUDIO-LICENSE.md" />
     <EmbeddedResource Include="CREDITS.md" LogicalName="EventTimeKeeper.CREDITS.md" />
     <EmbeddedResource Include="Clock.bsml" LogicalName="EventTimeKeeper.Clock.bsml" />
     <EmbeddedResource Include="Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />

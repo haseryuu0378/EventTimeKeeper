@@ -26,11 +26,20 @@ namespace EventTimeKeeper
                 .SequenceEqual(new[] { "mod-enabled", "alarm-enabled" }), "Master and alarm switches first on Main");
             Check(tabs[0].Descendants("text").Any(e => ((string)e.Attribute("text"))?.Contains("AivisSpeech: まお") == true),
                 "Default voice credit on Main");
+            var notices = tabs[0].Descendants("text").Select(e => (string)e.Attribute("text") ?? "").ToArray();
+            Check(notices.Any(t => t.Contains("MIT License")) &&
+                notices.Any(t => t.Contains("配信・動画での使用可") && t.Contains("音声単体の再配布禁止")),
+                "Separate software and audio terms on Main");
             var list = tabs[1].Descendants("custom-list").Single();
             var editor = tabs[1].Descendants().Single(e => (string)e.Attribute("id") == "editor");
-            foreach (var value in new[] { "alarm-volume", "immediate", "camera-panel", "panel-size" })
+            foreach (var value in new[] { "alarm-volume", "immediate", "camera-panel", "panel-size", "position-locked" })
                 Check(root.Descendants().Single(e => (string)e.Attribute("value") == value).Ancestors().Contains(tabs[0]),
                     "Shared setting only on Main: " + value);
+            var placement = tabs[0].Descendants("slider-setting").Where(e =>
+                new[] { "x", "y", "z", "tilt" }.Contains((string)e.Attribute("value"))).ToArray();
+            Check(placement.Length == 4 && placement.All(e =>
+                (string)e.Attribute("increment") == ((string)e.Attribute("value") == "tilt" ? "1" : "0.01") &&
+                (string)e.Attribute("apply-on-change") == "true"), "Live placement sliders use centimetres and degrees");
             Check(editor.Descendants().Attributes("value").Select(a => a.Value).OrderBy(v => v)
                 .SequenceEqual(new[] { "enabled", "entry-volume", "minutes", "selected" }),
                 "Editor contains only individual settings");
