@@ -1,6 +1,6 @@
 # EventTimeKeeper 操作マニュアル
 
-[README・導入手順に戻る](../README.md)　｜　PC 版 Beat Saber 1.40.8 / EventTimeKeeper 0.13.2
+[README・導入手順に戻る](../README.md)　｜　PC 版 Beat Saber 1.40.8 / EventTimeKeeper 1.0.0
 
 - [15分枠の進め方](#event) · [パネルの操作と配置](#panel) · [Main と時間表示](#main)
 - [アラームの追加・編集](#alarms) · [音声の追加・試聴](#sounds) · [PC 表示と配信](#streaming)

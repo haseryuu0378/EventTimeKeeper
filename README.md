@@ -1,10 +1,14 @@
-# EventTimeKeeper 0.13.2
+# EventTimeKeeper 1.0.0
 
 PC 版 Beat Saber で、イベントの持ち時間を計るストップウォッチです。曲のプレイ中も選曲中も計測が続きます。VR ではメニューから操作でき、PC 画面には経過時間だけを表示できます。
 
 **[操作マニュアルを開く](docs/manual.md)**　｜　[アラームの設定](docs/manual.md#alarms)　｜　[配信での使い方](docs/manual.md#streaming)　｜　[困ったとき](docs/manual.md#help)
 
 ## 導入
+
+[配布 ZIP をダウンロード](https://github.com/haseryuu0378/EventTimeKeeper/releases/download/v1.0.0/EventTimeKeeper-1.0.0.zip)　｜　[リリース一覧](https://github.com/haseryuu0378/EventTimeKeeper/releases)
+
+導入には DLL と音声を同梱した `EventTimeKeeper-1.0.0.zip` を使ってください。GitHub の「Source code」には DLL と音声が含まれません。
 
 対象は Windows 版 Beat Saber **1.40.8** です。ビルドには [BSIPA](https://github.com/nike4613/BeatSaber-IPA-Reloaded) 4.3.6 と [BeatSaberMarkupLanguage（BSML）](https://github.com/monkeymanboy/BeatSaberMarkupLanguage) 1.12.5 を使用しています。
 
