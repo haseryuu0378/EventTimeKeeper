@@ -51,6 +51,12 @@ namespace EventTimeKeeper
 
         internal void SyncAlarmSwitch()
         {
+            RefreshAlarmSwitch();
+            _peer?.RefreshAlarmSwitch();
+        }
+
+        private void RefreshAlarmSwitch()
+        {
             if (_alarmMaster != null) _alarmMaster.ReceiveValue();
         }
 
@@ -190,10 +196,15 @@ namespace EventTimeKeeper
         internal void RefreshView()
         {
             if (_parser == null || _alarms == null) return;
-            RefreshFiles();
             ShowList();
             _updating = true;
-            try { _parser.EmitEvent("cancel"); } // BSML reloads controls from the saved values.
+            try
+            {
+                // The shortcut may have reloaded sounds while this view was closed.
+                if (_dropdown != null && !ReferenceEquals(_dropdown.Values, Files))
+                    RefreshChoices(_dropdown, Files);
+                _parser.EmitEvent("cancel");
+            }
             finally { _updating = false; }
         }
 

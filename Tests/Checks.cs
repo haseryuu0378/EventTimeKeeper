@@ -15,6 +15,13 @@ namespace EventTimeKeeper
             Console.WriteLine("PASS " + message);
         }
 
+        private static string FormatTime(TimeSpan elapsed, bool milliseconds, bool showHours = false)
+        {
+            var text = new ClockText();
+            text.Set(elapsed, milliseconds, showHours);
+            return text.Digits.ToString();
+        }
+
         private static void CheckSettingsLayout()
         {
             using var stream = typeof(Checks).Assembly.GetManifestResourceStream("EventTimeKeeper.Settings.bsml");
@@ -297,33 +304,47 @@ namespace EventTimeKeeper
                 Check(menu == (flags == 6 || flags == 7) && !loading
                     && session.ShowDesktop == (flags == 5 || flags == 7), $"Desktop visibility flags {flags}");
             }
-            string vr = session.DisplayText(1);
+            var text = new ClockText();
+            text.Set(TimeSpan.Zero, false, false);
+            int version = text.Version;
+            text.Set(TimeSpan.FromMilliseconds(999), false, true);
+            Check(text.Version == version && text.Separators == 1, "Skip identical second even when hour mode changes");
+            text.Set(TimeSpan.FromSeconds(1), false, true);
+            Check(text.Version != version && text.Digits.ToString() == "00:01", "Refresh on the next visible second");
+            text.Set(TimeSpan.MaxValue, true, true);
+            Check(text.Digits.ToString() == "256204778:48:05.477" && text.Separators == 3, "Maximum hour display");
+            text.Set(TimeSpan.MaxValue, true, false);
+            Check(text.Digits.ToString() == "15372286728:05.477" && text.Separators == 2, "Maximum minute display");
+            text.Set(TimeSpan.Zero, false, true);
+            Check(new string(text.Buffer, 0, text.RichLength) == "<mspace=0.65em>00:00</mspace>",
+                "No stale characters on panel after shrinking clock");
+            string vr = session.DisplayText(1).Digits.ToString();
             Thread.Sleep(20);
-            Check(session.DisplayText(1) == vr, "Desktop and VR share one sample per frame");
+            Check(session.DisplayText(1).Digits.ToString() == vr, "Desktop and VR share one sample per frame");
             config.DesktopMilliseconds = false;
-            Check(session.DisplayText(1) == vr.Split('.')[0], "Shared precision can change within a frame");
+            Check(session.DisplayText(1).Digits.ToString() == vr.Split('.')[0], "Shared precision can change within a frame");
             config.DesktopMilliseconds = true;
             session.SceneName = "MainMenu";
-            Check(session.IsRunning && session.DisplayText(2) != vr, "Time advances across scene changes");
+            Check(session.IsRunning && session.DisplayText(2).Digits.ToString() != vr, "Time advances across scene changes");
             session.ToggleRunning();
-            Check(session.DisplayText(2) == StopwatchSession.FormatTime(session.Elapsed, true), "Stop captures final time");
+            Check(session.DisplayText(2).Digits.ToString() == FormatTime(session.Elapsed, true), "Stop captures final time");
             session.Reset();
-            Check(session.DisplayText(2) == "00:00.000", "Reset updates both clocks immediately");
+            Check(session.DisplayText(2).Digits.ToString() == "00:00.000", "Reset updates both clocks immediately");
             config.DesktopMilliseconds = false;
-            Check(session.DisplayText(3) == "00:00", "Hide milliseconds while stopped");
+            Check(session.DisplayText(3).Digits.ToString() == "00:00", "Hide milliseconds while stopped");
             config.DesktopMilliseconds = true;
-            Check(session.DisplayText(4) == "00:00.000", "Show milliseconds while stopped");
+            Check(session.DisplayText(4).Digits.ToString() == "00:00.000", "Show milliseconds while stopped");
             var longRun = new TimeSpan(0, 1, 2, 3, 456);
-            Check(StopwatchSession.FormatTime(longRun, true) == "62:03.456"
-                && StopwatchSession.FormatTime(longRun, false) == "62:03", "Minutes above 59");
+            Check(FormatTime(longRun, true) == "62:03.456"
+                && FormatTime(longRun, false) == "62:03", "Minutes above 59");
             var hour = TimeSpan.FromHours(1);
-            Check(StopwatchSession.FormatTime(hour - TimeSpan.FromTicks(1), true, true) == "59:59.999"
-                && StopwatchSession.FormatTime(hour, true, true) == "01:00:00.000", "Hour transition");
-            Check(StopwatchSession.FormatTime(longRun, false, true) == "01:02:03"
-                && StopwatchSession.FormatTime(longRun, true, true) == "01:02:03.456", "Hour clock precision");
-            Check(StopwatchSession.FormatTime(TimeSpan.FromHours(25), false, true) == "25:00:00",
+            Check(FormatTime(hour - TimeSpan.FromTicks(1), true, true) == "59:59.999"
+                && FormatTime(hour, true, true) == "01:00:00.000", "Hour transition");
+            Check(FormatTime(longRun, false, true) == "01:02:03"
+                && FormatTime(longRun, true, true) == "01:02:03.456", "Hour clock precision");
+            Check(FormatTime(TimeSpan.FromHours(25), false, true) == "25:00:00",
                 "No rollover at midnight");
-            Check(!config.ShowHours && StopwatchSession.FormatTime(hour, true) == "60:00.000",
+            Check(!config.ShowHours && FormatTime(hour, true) == "60:00.000",
                 "Default total minutes");
             for (int corner = 0; corner < 4; corner++)
             {
@@ -385,6 +406,19 @@ namespace EventTimeKeeper
                 session.TakeDueAlarm(late)?.SoundFile == "tie.mp3" &&
                 session.TakeDueAlarm(late)?.SoundFile == "last.mp3" && session.TakeDueAlarm(late) == null,
                 "Deferred alarms ordered by second then registration");
+            var schedule = new StopwatchSession(new StopwatchConfig { AlarmEnabled = true });
+            Check(schedule.TakeDueAlarm(TimeSpan.Zero) == null, "Cache pending alarm before editing");
+            schedule.EditAlarm(2, 0, true, "sooner.mp3", seconds: 2);
+            Check(schedule.TakeDueAlarm(TimeSpan.FromSeconds(2))?.SoundFile == "sooner.mp3", "Reschedule before next deadline");
+            schedule.TakeDueAlarm(TimeSpan.FromSeconds(3));
+            schedule.DeleteAlarm(0);
+            Check(schedule.TakeDueAlarm(TimeSpan.FromMinutes(10)) == null, "Deleting the pending alarm clears its deadline");
+            schedule.EditAlarm(0, 12, false, "off.mp3");
+            Check(schedule.TakeDueAlarm(TimeSpan.FromMinutes(12)) == null, "No deadline after disabling remaining alarm");
+            schedule.AddAlarm();
+            Check(schedule.TakeDueAlarm(TimeSpan.FromMinutes(10))?.Minutes == 10, "Add after exhausting schedule");
+            schedule.Reset();
+            Check(schedule.TakeDueAlarm(TimeSpan.FromSeconds(2))?.SoundFile == "sooner.mp3", "Reset restores earliest alarm");
             session.EditAlarm(0, 180, true, "end.mp3", seconds: 61);
             Check(session.Alarms[0].Due == TimeSpan.FromSeconds(10859) && session.Alarms[0].TimeLabel == "180分59秒",
                 "Cap seconds at 59 with full minute range");

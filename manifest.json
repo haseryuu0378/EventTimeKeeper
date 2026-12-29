@@ -3,7 +3,7 @@
   "id": "EventTimeKeeper",
   "name": "EventTimeKeeper",
   "author": "haser",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "description": "A VR menu stopwatch with a synchronized desktop clock and alarms.",
   "gameVersion": "1.40.8",
   "dependsOn": { "BSIPA": "^4.3.6", "BeatSaberMarkupLanguage": "^1.12.5" }

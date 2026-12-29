@@ -4,7 +4,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>EventTimeKeeper</AssemblyName>
     <RootNamespace>EventTimeKeeper</RootNamespace>
-    <Version>0.13.1</Version>
+    <Version>0.13.2</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Product>EventTimeKeeper</Product>
     <Authors>haseryuu0378</Authors>
@@ -15,6 +15,10 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(USERPROFILE)\BSManager\BSInstances\1.40.8</BeatSaberDir>
     <ManagedDir>$(BeatSaberDir)\Beat Saber_Data\Managed</ManagedDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="BSML"><HintPath>$(BeatSaberDir)\Plugins\BSML.dll</HintPath><Private>false</Private></Reference>

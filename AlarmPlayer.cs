@@ -12,6 +12,7 @@ namespace EventTimeKeeper
         private StopwatchSession _session;
         private SoundFiles _files;
         private AudioSource _source;
+        private UnityWebRequest _loading;
         private bool _preview;
         private bool _busy;
         private float _timeout;
@@ -30,7 +31,7 @@ namespace EventTimeKeeper
         {
             if (!_session.Config.ModEnabled) return;
             if (_busy && Time.realtimeSinceStartup > _timeout) Silence();
-            if (_busy && !_preview) return;
+            if ((_busy && !_preview) || !_session.Config.AlarmEnabled) return;
             var next = _session.TakeDueAlarm(_session.Elapsed);
             if (next != null) Play(next, false);
         }
@@ -74,7 +75,14 @@ namespace EventTimeKeeper
         internal void Silence()
         {
             StopAllCoroutines();
+            ReleaseRequest();
             ReleasePlayback();
+        }
+
+        private void ReleaseRequest()
+        {
+            _loading?.Dispose();
+            _loading = null;
         }
 
         private IEnumerator LoadAndPlay(string path, float gain)
@@ -91,32 +99,29 @@ namespace EventTimeKeeper
                         case ".mp3": type = AudioType.MPEG; break;
                     }
                     var url = new Uri(path).AbsoluteUri;
-                    using (var request = UnityWebRequestMultimedia.GetAudioClip(url, type))
+                    _loading = UnityWebRequestMultimedia.GetAudioClip(url, type);
+                    try
                     {
-                        yield return request.SendWebRequest();
-                        if (request.result == UnityWebRequest.Result.Success)
+                        yield return _loading.SendWebRequest();
+                        if (_loading.result == UnityWebRequest.Result.Success)
                         {
-                            try
-                            {
-                                _source.clip = DownloadHandlerAudioClip.GetContent(request);
-                            }
-                            catch (Exception ex)
-                            {
-                                Plugin.Log.Warn(ex.Message);
-                            }
-                            if (_source.clip != null && _source.clip.loadState != AudioDataLoadState.Failed)
-                            {
-                                _timeout = Time.realtimeSinceStartup + _source.clip.length + 5f;
-                                _source.volume = Mathf.Min(gain, 1f);
-                                if (gain > 1f) BoostGameClip(gain);
-                                _source.Play();
-                                while (_source.isPlaying) yield return null;
-                                yield break;
-                            }
-                            if (_source.clip != null) Destroy(_source.clip);
-                            _source.clip = null;
+                            try { _source.clip = DownloadHandlerAudioClip.GetContent(_loading); }
+                            catch (Exception ex) { Plugin.Log.Warn(ex.Message); }
                         }
                     }
+                    finally { ReleaseRequest(); }
+
+                    if (_source.clip != null && _source.clip.loadState != AudioDataLoadState.Failed)
+                    {
+                        _timeout = Time.realtimeSinceStartup + _source.clip.length + 5f;
+                        _source.volume = Mathf.Min(gain, 1f);
+                        if (gain > 1f) BoostGameClip(gain);
+                        _source.Play();
+                        while (_source.isPlaying) yield return null;
+                        yield break;
+                    }
+                    if (_source.clip != null) Destroy(_source.clip);
+                    _source.clip = null;
                 }
                 Plugin.Log.Warn("Could not play " + path);
                 if (path == fallback) yield break;
@@ -131,12 +136,21 @@ namespace EventTimeKeeper
             AudioClip boosted = null;
             try
             {
-                var samples = new float[checked(clip.samples * clip.channels)];
-                if (!clip.GetData(samples, 0)) throw new InvalidOperationException("Cannot read alarm data.");
-                for (int i = 0; i < samples.Length; i++)
-                    samples[i] = AudioGain.Apply(samples[i], gain);
-                boosted = AudioClip.Create("EventTimeKeeper", clip.samples, clip.channels, clip.frequency, false);
-                if (!boosted.SetData(samples, 0)) throw new InvalidOperationException("Cannot boost alarm.");
+                int frames = clip.samples, channels = clip.channels;
+                boosted = AudioClip.Create("EventTimeKeeper", frames, channels, clip.frequency, false);
+                // Unity offsets are frames, while the managed buffer holds interleaved channels.
+                // Use an exact final block so SetData cannot wrap around to the start.
+                const int block = 4096;
+                var samples = new float[Math.Min(frames, block) * channels];
+                for (int offset = 0; offset < frames; offset += block)
+                {
+                    int count = Math.Min(frames - offset, block) * channels;
+                    if (count != samples.Length) samples = new float[count];
+                    if (!clip.GetData(samples, offset)) throw new InvalidOperationException("Cannot read alarm data.");
+                    for (int i = 0; i < samples.Length; i++)
+                        samples[i] = AudioGain.Apply(samples[i], gain);
+                    if (!boosted.SetData(samples, offset)) throw new InvalidOperationException("Cannot boost alarm.");
+                }
                 _source.clip = boosted;
                 Destroy(clip);
             }
@@ -150,6 +164,7 @@ namespace EventTimeKeeper
         private void OnDestroy()
         {
             if (_source != null) Silence();
+            else ReleaseRequest();
         }
     }
 }

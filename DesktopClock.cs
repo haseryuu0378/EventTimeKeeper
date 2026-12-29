@@ -15,6 +15,7 @@ namespace EventTimeKeeper
 
         private void Awake()
         {
+            useGUILayout = false;
             const string alphabet = "0123456789:.";
             for (int i = 0; i < alphabet.Length; i++)
                 _glyphs[i] = new GUIContent(alphabet[i].ToString());
@@ -22,7 +23,7 @@ namespace EventTimeKeeper
 
         private void OnGUI()
         {
-            if (Session == null || !Session.ShowDesktop || Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || Session == null || !Session.ShowDesktop) return;
             int width = Screen.width, height = Screen.height;
             if (width <= 0 || height <= 0) return;
 
@@ -35,10 +36,10 @@ namespace EventTimeKeeper
                 _style = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             _style.fontSize = font;
             _style.normal.textColor = Unpack(config.DesktopTextRgb);
-            string time = Session.DisplayText(Time.frameCount);
+            var time = Session.DisplayText(Time.frameCount);
             float digit = Mathf.Ceil(font * 0.64f);
             float separator = Mathf.Ceil(font * 0.34f);
-            int separators = (config.DesktopMilliseconds ? 2 : 1) + (time.IndexOf(':') != time.LastIndexOf(':') ? 1 : 0);
+            int separators = time.Separators;
             float w = (time.Length - separators) * digit + separators * separator + font;
             float h = Mathf.Ceil(font * 1.55f);
             var rect = new Rect(StopwatchSession.DesktopOffset(width, (int)w, margin, config.DesktopX),
@@ -51,13 +52,16 @@ namespace EventTimeKeeper
             {
                 GUI.depth = -1000;
                 GUI.matrix = Matrix4x4.identity;
-                Color background = Unpack(config.DesktopBackgroundRgb);
-                background.a = Mathf.Clamp01(config.DesktopOpacity / 100f);
-                GUI.color = background;
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
+                if (config.DesktopOpacity > 0)
+                {
+                    Color background = Unpack(config.DesktopBackgroundRgb);
+                    background.a = Mathf.Clamp01(config.DesktopOpacity / 100f);
+                    GUI.color = background;
+                    GUI.DrawTexture(rect, Texture2D.whiteTexture);
+                }
                 GUI.color = Color.white;
                 float x = rect.x + Mathf.Floor(font / 2f);
-                foreach (char c in time)
+                foreach (char c in time.Digits)
                 {
                     int index = c == ':' ? 10 : c == '.' ? 11 : c - '0';
                     float advance = index < 10 ? digit : separator;

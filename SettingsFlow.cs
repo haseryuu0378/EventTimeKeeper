@@ -38,7 +38,11 @@ namespace EventTimeKeeper
                     return;
                 }
             }
-            else _shortcut.RefreshView();
+            else
+            {
+                _shortcut.RefreshFiles();
+                _shortcut.RefreshView();
+            }
             _parent.PresentFlowCoordinator(this);
         }
 

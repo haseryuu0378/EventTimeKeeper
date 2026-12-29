@@ -21,7 +21,8 @@ namespace EventTimeKeeper
         private bool _dragging;
         private bool _positionLocked;
         private PadlockIcon _padlock;
-        private string _lastTime;
+        private int _lastVersion = -1;
+        private int _lastLength;
 
         [UIComponent("position-lock")] private Button _positionLock = null;
         [UIComponent("controls-lock")] private Button _controlsLock = null;
@@ -117,6 +118,7 @@ namespace EventTimeKeeper
             {
                 Plugin.Log.Warn("Cannot detect the optional headset layer: " + ex.Message);
             }
+            if (_cameraPlus == null && _camera2 == null && _headsetLayer < 0) return;
             Camera.onPreCull += BeforeCamera;
             Camera.onPostRender += AfterCamera;
         }
@@ -284,12 +286,15 @@ namespace EventTimeKeeper
 
         private void RenderTime()
         {
-            string text = _timer.DisplayText(Time.frameCount);
-            if (text == _lastTime) return;
-            if (text.Length != _lastTime?.Length)
+            var text = _timer.DisplayText(Time.frameCount);
+            if (text.Version == _lastVersion) return;
+            if (text.Length != _lastLength)
+            {
                 _time.fontSize = Mathf.Min(11f, 76f / (0.65f * text.Length));
-            _lastTime = text;
-            _time.text = "<mspace=0.65em>" + text + "</mspace>";
+                _lastLength = text.Length;
+            }
+            _time.SetCharArray(text.Buffer, 0, text.RichLength);
+            _lastVersion = text.Version;
         }
     }
 }

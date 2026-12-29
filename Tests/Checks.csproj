@@ -8,6 +8,7 @@
     <EmbeddedResource Include="..\Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
     <Reference Include="IPA.Loader" HintPath="$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll" />
     <Compile Include="..\AudioGain.cs" />
+    <Compile Include="..\ClockText.cs" />
     <Compile Include="..\StopwatchSession.cs" />
     <Compile Include="..\SoundFiles.cs" />
   </ItemGroup>

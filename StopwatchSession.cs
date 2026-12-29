@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.Linq;
 using IPA.Config.Data;
 using IPA.Config.Stores;
@@ -113,34 +112,19 @@ namespace EventTimeKeeper
         // Sample once per rendered frame, even when the two views draw at different times.
         private int _sampleFrame = -1;
         private TimeSpan _sample;
-        private string _text;
-        private bool _milliseconds, _hours;
+        private readonly ClockText _text = new ClockText();
+        private bool _sampleValid;
 
-        internal string DisplayText(int frame)
+        internal ClockText DisplayText(int frame)
         {
-            if (_text == null || (IsRunning && frame != _sampleFrame))
+            if (!_sampleValid || (IsRunning && frame != _sampleFrame))
             {
                 _sampleFrame = frame;
                 _sample = Elapsed;
-                _text = null;
+                _sampleValid = true;
             }
-            if (_text == null || _milliseconds != Config.DesktopMilliseconds || _hours != Config.ShowHours)
-            {
-                _milliseconds = Config.DesktopMilliseconds;
-                _hours = Config.ShowHours;
-                _text = FormatTime(_sample, _milliseconds, _hours);
-            }
+            _text.Set(_sample, Config.DesktopMilliseconds, Config.ShowHours);
             return _text;
-        }
-
-        internal static string FormatTime(TimeSpan elapsed, bool milliseconds, bool showHours = false)
-        {
-            if (showHours && elapsed.Ticks >= TimeSpan.TicksPerHour)
-                return string.Format(CultureInfo.InvariantCulture,
-                    milliseconds ? "{0:00}:{1:00}:{2:00}.{3:000}" : "{0:00}:{1:00}:{2:00}",
-                    elapsed.Ticks / TimeSpan.TicksPerHour, elapsed.Minutes, elapsed.Seconds, elapsed.Milliseconds);
-            return string.Format(CultureInfo.InvariantCulture, milliseconds ? "{0:00}:{1:00}.{2:000}" : "{0:00}:{1:00}",
-                elapsed.Ticks / TimeSpan.TicksPerMinute, elapsed.Seconds, elapsed.Milliseconds);
         }
 
         internal static int DesktopOffset(int screen, int clock, int margin, int percent)
@@ -185,7 +169,7 @@ namespace EventTimeKeeper
         {
             if (Config.ModEnabled == enabled) return;
             Config.ModEnabled = enabled;
-            _text = null;
+            _sampleValid = false;
             if (!enabled)
             {
                 _resumeOnEnable = IsRunning;
@@ -202,7 +186,7 @@ namespace EventTimeKeeper
         internal void ToggleRunning()
         {
             if (!Config.ModEnabled || Config.ControlsLocked) return;
-            _text = null;
+            _sampleValid = false;
             if (IsRunning) _timer.Stop();
             else _timer.Start();
         }
@@ -211,8 +195,9 @@ namespace EventTimeKeeper
         {
             if (!Config.ModEnabled || IsRunning || Config.ControlsLocked) return;
             _timer.Reset();
-            _text = null;
+            _sampleValid = false;
             _played.Clear();
+            _scheduledEntries = null;
         }
 
         internal void ToggleAlarm()
@@ -229,6 +214,7 @@ namespace EventTimeKeeper
 
         private void SkipPastAlarms()
         {
+            _scheduledEntries = null;
             var elapsed = Elapsed;
             foreach (var alarm in Alarms)
                 if (elapsed >= alarm.Due) _played.Add(alarm);
@@ -272,21 +258,31 @@ namespace EventTimeKeeper
             Config.Alarms = entries;
         }
 
+        // Add, edit and delete replace the list. Recalculate only on a new list
+        // or when the set of played alarms changes.
+        private IReadOnlyList<AlarmEntry> _scheduledEntries;
+        private AlarmEntry _nextAlarm;
+
         // Leave deferred alarms unconsumed until the player can play them, one at a time.
         internal AlarmEntry TakeDueAlarm(TimeSpan elapsed)
         {
             if (!Config.ModEnabled || !Config.AlarmEnabled || (!InMenu && !Config.PlayImmediately)) return null;
-            AlarmEntry next = null;
             var entries = Alarms;
-            for (int i = 0; i < entries.Count; i++)
+            if (!ReferenceEquals(entries, _scheduledEntries))
             {
-                var alarm = entries[i];
-                if (alarm.Active && alarm.Due <= elapsed && !_played.Contains(alarm)
-                    && (next == null || alarm.Due < next.Due))
-                    next = alarm;
+                _nextAlarm = null;
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    var alarm = entries[i];
+                    if (alarm.Active && !_played.Contains(alarm) && (_nextAlarm == null || alarm.Due < _nextAlarm.Due))
+                        _nextAlarm = alarm;
+                }
+                _scheduledEntries = entries;
             }
-            if (next != null) _played.Add(next);
-            return next;
+            if (_nextAlarm == null || elapsed < _nextAlarm.Due) return null;
+            _played.Add(_nextAlarm);
+            _scheduledEntries = null;
+            return _nextAlarm;
         }
     }
 }
