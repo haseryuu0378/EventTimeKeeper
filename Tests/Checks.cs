@@ -37,16 +37,17 @@ namespace EventTimeKeeper
                 .Where(a => a.Name == "text" || a.Name == "hover-hint").Select(a => a.Value).ToArray();
             var mainRows = tabs[0].Element("settings-container").Elements().ToArray();
             var rowOrder = mainRows.Select(e => (string)e.Attribute("value") ??
-                (string)e.Element("button")?.Attribute("on-click") ?? e.Elements().Single().Name.LocalName);
+                (string)e.Element("button")?.Attribute("on-click") ??
+                (e.Elements().Any(c => (string)c.Attribute("id") == "window-preview") ? "preview" : e.Elements().Single().Name.LocalName));
             Check(rowOrder.SequenceEqual(new[] {
                 "mod-enabled", "alarm-enabled", "alarm-volume", "immediate", "desktop-ms", "show-hours",
-                "text", "panel-size", "camera-panel", "position-locked", "x", "y", "z", "tilt", "defaults",
+                "text", "panel-menu", "panel-game", "panel-size", "camera-panel", "position-locked", "x", "y", "z", "tilt", "defaults",
                 "desktop-enabled", "desktop-menu", "desktop-game", "desktop-position", "desktop-x", "desktop-y",
-                "desktop-size", "desktop-color", "desktop-background", "desktop-opacity", "text", "text", "text" }),
+                "desktop-size", "desktop-color", "desktop-background", "desktop-opacity", "preview", "text", "text", "text" }),
                 "Main groups common, panel, window and credit rows in order");
             Check((string)mainRows[6].Element("text")?.Attribute("text") == "ゲーム内パネル" &&
-                mainRows.Skip(7).Take(3).Select(e => (string)e.Attribute("text")).SequenceEqual(new[] {
-                    "　　パネルサイズ (%)", "　　配信カメラに表示", "　　位置を固定" }),
+                mainRows.Skip(7).Take(5).Select(e => (string)e.Attribute("text")).SequenceEqual(new[] {
+                    "　　メニュー中", "　　プレイ中", "　　パネルサイズ (%)", "　　配信カメラに表示", "　　位置を固定" }),
                 "Panel heading groups size, camera visibility and lock with placement");
             var windowLabels = mainRows.SkipWhile(e => (string)e.Attribute("value") != "desktop-enabled")
                 .TakeWhile(e => e.Attribute("value") != null)
@@ -62,6 +63,9 @@ namespace EventTimeKeeper
             Check(notices.Any(t => t.Contains("MIT License")) &&
                 notices.Any(t => t.Contains("配信・動画での使用可") && t.Contains("音声単体の再配布禁止")),
                 "Separate software and audio terms on Main");
+            Check(tabs.All(tab => tab.Descendants("toggle-setting").Count(e =>
+                (string)e.Attribute("value") == "alarm-enabled" && (string)e.Attribute("apply-on-change") == "true") == 1),
+                "Main and alarm list share the same live alarm master");
             var list = tabs[1].Descendants("custom-list").Single();
             var editor = tabs[1].Descendants().Single(e => (string)e.Attribute("id") == "editor");
             foreach (var value in new[] { "alarm-volume", "immediate", "camera-panel", "panel-size", "position-locked" })
@@ -96,9 +100,44 @@ namespace EventTimeKeeper
                 "All preview and reload actions share the last row");
         }
 
+        private static void CheckPanelVisibility()
+        {
+            var config = new StopwatchConfig();
+            var session = new StopwatchSession(config) { SceneName = "MainMenu" };
+            Check(session.ShowPanel && !config.PanelGameplay, "Panel defaults to menu only");
+            foreach (bool menu in new[] { false, true })
+            foreach (bool game in new[] { false, true })
+            foreach (bool camera in new[] { false, true })
+            {
+                config.PanelMenu = menu;
+                config.PanelGameplay = game;
+                config.ShowPanelInCameras = camera;
+                session.SceneName = "MainMenu";
+                Check(session.ShowPanel == menu && session.ShowDesktop, $"Menu panel {menu}/{game}/{camera}");
+                session.SceneName = "GameCore";
+                Check(session.ShowPanel == game && session.ShowDesktop, $"Gameplay panel {menu}/{game}/{camera}");
+            }
+            config.ModEnabled = false;
+            Check(!session.ShowPanel, "Global switch hides gameplay panel");
+            config.ModEnabled = true;
+            session.SceneName = "EmptyTransition";
+            Check(!session.ShowPanel, "Panel hidden during loading");
+            foreach (int mask in new[] { 0x7eacfd3f, 0x7cacfd3f, 0x3818ff37, 0x3a18fd3f, -1, 0, 32 })
+            {
+                int filtered = PanelVisibility.ForCamera(mask, 5, true);
+                int player = PanelVisibility.ForCamera(mask, 5, false);
+                Check(((player & PanelVisibility.Bit) != 0) == ((mask & 32) != 0) &&
+                    PanelVisibility.Restore(player, mask) == mask && PanelVisibility.Restore(filtered, mask) == mask,
+                    $"Player keeps panel with UI and camera changes are reversible {mask:X}");
+                Check((filtered & PanelVisibility.Bit) == 0 && (filtered & 32) == (mask & 32) &&
+                    (filtered | (mask & PanelVisibility.Bit)) == mask, $"Only panel excluded from camera mask {mask:X}");
+            }
+        }
+
         private static void Main()
         {
             CheckSettingsLayout();
+            CheckPanelVisibility();
             CheckSeconds();
             var config = new StopwatchConfig();
             var session = new StopwatchSession(config) { SceneName = "MainMenu" };

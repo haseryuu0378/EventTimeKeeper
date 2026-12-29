@@ -67,6 +67,8 @@ namespace EventTimeKeeper
         public virtual bool PositionLocked { get; set; } = true;
         public virtual bool ControlsLocked { get; set; }
         public virtual int AlarmVolume { get; set; } = 80;
+        public virtual bool PanelMenu { get; set; } = true;
+        public virtual bool PanelGameplay { get; set; }
         public virtual bool ShowPanelInCameras { get; set; }
         public virtual bool DesktopEnabled { get; set; } = true;
         public virtual bool DesktopMenu { get; set; } = true;
@@ -102,6 +104,8 @@ namespace EventTimeKeeper
         internal StopwatchConfig Config { get; }
         internal string SceneName { get; set; }
         internal bool InMenu => SceneName == "MainMenu";
+        internal bool ShowPanel => Config.ModEnabled &&
+            (InMenu ? Config.PanelMenu : SceneName == "GameCore" && Config.PanelGameplay);
         internal bool ShowDesktop => Config.ModEnabled && Config.DesktopEnabled &&
             (InMenu ? Config.DesktopMenu : SceneName == "GameCore" && Config.DesktopGameplay);
         internal float PanelScale => 0.010f * (Config.PanelSizePercent / 100f);

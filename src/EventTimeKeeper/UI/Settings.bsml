@@ -18,10 +18,12 @@
         <text text="ゲーム内パネル" align="Left" font-size="4" font-color="#77E5FF"
               word-wrapping="false" size-delta="90 6" />
       </horizontal>
+      <toggle-setting text="　　メニュー中" value="panel-menu" apply-on-change="true" />
+      <toggle-setting text="　　プレイ中" value="panel-game" apply-on-change="true" />
       <slider-setting text="　　パネルサイズ (%)" value="panel-size" min="70" max="130" increment="15" integer-only="true"
                       show-buttons="true" apply-on-change="true" hover-hint="時計と操作ボタンの大きさを変更します。標準は100%です。" />
       <toggle-setting text="　　配信カメラに表示" value="camera-panel" apply-on-change="true"
-                      hover-hint="CameraPlus・Camera2 共通。メニュー中の時計と操作ボタンを映します。ウインドウの時間表示は別設定です。" />
+                      hover-hint="CameraPlus・Camera2 共通。パネルを表示する場面で、時計と操作ボタンを映します。ウインドウの時間表示は別設定です。" />
       <toggle-setting id="position-lock-toggle" text="　　位置を固定" value="position-locked" apply-on-change="true"
                       hover-hint="右上の鍵と連動します。OFF で数字をつかんで移動できます。位置スライダーは固定中も使えます。" />
       <slider-setting id="x-slider" text="　　左右 (m)" value="x" min="-3" max="3" increment="0.01" apply-on-change="true" />
@@ -44,6 +46,11 @@
       <color-setting text="　　背景色" value="desktop-background" apply-on-change="true" hover-hint="背景を表示するには不透明度を上げてください。" />
       <slider-setting text="　　背景の不透明度 (%)" value="desktop-opacity" min="0" max="100" increment="5" integer-only="true" apply-on-change="true"
                       hover-hint="ウインドウの時間表示の背景を調整します。0%で透明、100%で不透明になります。" />
+      <horizontal child-align="MiddleCenter" vertical-fit="Unconstrained" size-delta="0 11"
+                  child-control-height="false" child-control-width="false" child-expand-width="false" spacing="3">
+        <text text="表示サンプル" align="Left" font-size="3.6" size-delta="39 10" />
+        <text id="window-preview" text="12:34.567" align="Center" font-size="5" size-delta="44 10" word-wrapping="false" />
+      </horizontal>
       <horizontal child-align="MiddleCenter" vertical-fit="Unconstrained" size-delta="0 7" child-control-height="false">
         <text text="EventTimeKeeper   © 2026 haseryuu0378   /   MIT License" align="Center" font-size="3.1" font-color="#B5C4D8"
               word-wrapping="false" size-delta="90 6" />
@@ -60,12 +67,17 @@
   </tab>
   <tab tags="settings-tab" tab-name="アラーム">
     <bg id="overview">
+      <vertical anchor-min="0 1" anchor-max="1 1" anchored-position="0 -4.5" size-delta="-14 8"
+                child-align="MiddleCenter" child-control-width="true" child-expand-width="true"
+                child-control-height="true" child-expand-height="false" vertical-fit="Unconstrained" horizontal-fit="Unconstrained">
+        <toggle-setting id="list-master" text="アラームを鳴らす" value="alarm-enabled" apply-on-change="true" pref-height="7" />
+      </vertical>
       <text id="alarm-count" text="アラーム" align="Left" font-size="3.8" anchor-min="0 1" anchor-max="1 1"
-            anchored-position="-14 -5" size-delta="-42 7" />
+            anchored-position="-14 -13.5" size-delta="-42 7" />
       <button text="Add" on-click="add-alarm" hover-hint="アラームを追加して編集"
-              anchor-min="1 1" anchor-max="1 1" anchored-position="-17 -5" size-delta="24 8"
+              anchor-min="1 1" anchor-max="1 1" anchored-position="-17 -13.5" size-delta="24 8"
               horizontal-fit="Unconstrained" vertical-fit="Unconstrained" />
-      <bg size-delta="-16 -12" anchored-position="-3 -6">
+      <bg size-delta="-16 -20" anchored-position="-3 -10">
         <custom-list id="alarm-list" contents="alarm-rows" clickable-cells="false" cell-size="10" list-width="94"
                      align-to-center="false" show-scrollbar="true">
           <button text="~row-status" rich-text="true" on-click="toggle-row" all-uppercase="false" font-size="3.6" word-wrapping="false"

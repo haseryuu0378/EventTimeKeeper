@@ -36,6 +36,8 @@ namespace EventTimeKeeper
 
         [UIComponent("alarm-master")] private ToggleSetting _alarmMaster = null;
 
+        [UIComponent("list-master")] private ToggleSetting _listMaster = null;
+
         [UIValue("alarm-enabled")]
         private bool AlarmEnabled
         {
@@ -44,6 +46,7 @@ namespace EventTimeKeeper
             {
                 if (_updating || _config.AlarmEnabled == value) return;
                 _session.SetAlarmEnabled(value);
+                SyncAlarmSwitch();
                 if (!value) _player.Silence();
                 AlarmChanged?.Invoke();
             }
@@ -58,6 +61,7 @@ namespace EventTimeKeeper
         private void RefreshAlarmSwitch()
         {
             if (_alarmMaster != null) _alarmMaster.ReceiveValue();
+            if (_listMaster != null) _listMaster.ReceiveValue();
         }
 
         [UIValue("alarm-volume")]
@@ -112,6 +116,11 @@ namespace EventTimeKeeper
             }
         }
 
+        [UIValue("panel-menu")]
+        private bool PanelMenu { get => _config.PanelMenu; set => _config.PanelMenu = value; }
+        [UIValue("panel-game")]
+        private bool PanelGameplay { get => _config.PanelGameplay; set => _config.PanelGameplay = value; }
+
         [UIValue("camera-panel")]
         private bool ShowPanelInCameras
         {
@@ -126,11 +135,11 @@ namespace EventTimeKeeper
         [UIValue("desktop-game")]
         private bool DesktopGameplay { get => _config.DesktopGameplay; set => _config.DesktopGameplay = value; }
         [UIValue("desktop-ms")]
-        private bool DesktopMilliseconds { get => _config.DesktopMilliseconds; set => _config.DesktopMilliseconds = value; }
+        private bool DesktopMilliseconds { get => _config.DesktopMilliseconds; set { _config.DesktopMilliseconds = value; RefreshPreview(); } }
         [UIValue("show-hours")]
         private bool ShowHours { get => _config.ShowHours; set => _config.ShowHours = value; }
         [UIValue("desktop-opacity")]
-        private int DesktopOpacity { get => _config.DesktopOpacity; set => _config.DesktopOpacity = value; }
+        private int DesktopOpacity { get => _config.DesktopOpacity; set { _config.DesktopOpacity = value; RefreshPreview(); } }
 
         [UIValue("positions")] private readonly string[] _positions =
             { "左上", "上中央", "右上", "左中央", "中央", "右中央", "左下", "下中央", "右下", "カスタム" };
@@ -175,21 +184,37 @@ namespace EventTimeKeeper
         private string DesktopSize
         {
             get => _sizes[Mathf.Clamp(_config.DesktopSize, 0, _sizes.Length - 1)];
-            set => _config.DesktopSize = Array.IndexOf(_sizes, value);
+            set { _config.DesktopSize = Array.IndexOf(_sizes, value); RefreshPreview(); }
         }
 
         [UIValue("desktop-color")]
         private Color DesktopColor
         {
             get => DesktopClock.Unpack(_config.DesktopTextRgb);
-            set => _config.DesktopTextRgb = DesktopClock.Pack(value);
+            set { _config.DesktopTextRgb = DesktopClock.Pack(value); RefreshPreview(); }
         }
 
         [UIValue("desktop-background")]
         private Color DesktopBackground
         {
             get => DesktopClock.Unpack(_config.DesktopBackgroundRgb);
-            set => _config.DesktopBackgroundRgb = DesktopClock.Pack(value);
+            set { _config.DesktopBackgroundRgb = DesktopClock.Pack(value); RefreshPreview(); }
+        }
+
+        [UIComponent("window-preview")] private TMPro.TMP_Text _preview = null;
+        private WindowPreview _sample;
+
+        private void InitializePreview()
+        {
+            _preview.text = "";
+            _preview.raycastTarget = false;
+            _sample = new WindowPreview(_preview.rectTransform);
+            RefreshPreview();
+        }
+
+        private void RefreshPreview()
+        {
+            if (_preview != null) _sample?.Show(_config);
         }
 
         // Both settings entry points share the session but own their BSML components.
@@ -204,6 +229,7 @@ namespace EventTimeKeeper
                 if (_dropdown != null && !ReferenceEquals(_dropdown.Values, Files))
                     RefreshChoices(_dropdown, Files);
                 _parser.EmitEvent("cancel");
+                RefreshPreview();
             }
             finally { _updating = false; }
         }
@@ -277,6 +303,7 @@ namespace EventTimeKeeper
         [UIAction("#post-parse")]
         private void InitializePages()
         {
+            InitializePreview();
             _tabs.TextSegmentedControl.didSelectCellEvent += TabChanged;
             ShowList();
         }

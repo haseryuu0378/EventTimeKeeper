@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Attributes;
@@ -86,7 +87,8 @@ namespace EventTimeKeeper
                 _settings.PositionChanged += MoveScreen;
                 _settings.AlarmChanged += UpdateAlarm;
                 ConfigureCameras();
-                _screen.gameObject.SetActive(_timer.Config.ModEnabled);
+                _gameInput = new GameplayPanelInput(_screen.transform, _positionLock, _controlsLock, _timerButton, _reset, _alarm);
+                SceneChanged();
             }
             catch (Exception ex)
             {
@@ -96,43 +98,62 @@ namespace EventTimeKeeper
         }
 
         private Type _cameraPlus, _camera2;
-        private Canvas _panelCanvas;
-        private Camera _hiddenFor;
+        private int _uiLayer;
+        private bool _isolated;
+        private Transform[] _panelParts;
+        private readonly Dictionary<Camera, int> _filtered = new Dictionary<Camera, int>();
 
         private void ConfigureCameras()
         {
-            _panelCanvas = _screen.GetComponent<Canvas>();
             _cameraPlus = PluginManager.GetPluginFromId("CameraPlus")?.Assembly?.GetType("CameraPlus.Behaviours.CameraPlusBehaviour");
             _camera2 = PluginManager.GetPluginFromId("Camera2")?.Assembly?.GetType("Camera2.Behaviours.Cam2");
             if (_cameraPlus == null && _camera2 == null) return;
+            _uiLayer = _screen.gameObject.layer;
+            // Leave the physical grab handle on the UI interaction layer.
+            _panelParts = _screen.GetComponentsInChildren<Transform>(true)
+                .Where(t => t != _screen.Handle.transform && t.gameObject.layer == _uiLayer).ToArray();
+            UpdatePanelLayer();
             Camera.onPreCull += BeforeCamera;
             Camera.onPostRender += AfterCamera;
         }
 
+        private void UpdatePanelLayer()
+        {
+            bool isolate = !_timer.Config.ShowPanelInCameras;
+            if (_panelParts == null || _isolated == isolate) return;
+            _isolated = isolate;
+            int layer = _isolated ? PanelVisibility.Layer : _uiLayer;
+            foreach (var part in _panelParts)
+                if (part != null) part.gameObject.layer = layer;
+        }
+
+        // Keep the canvas registered with VRGraphicRaycaster for the whole frame.
         private void BeforeCamera(Camera camera)
         {
-            // Only hide this canvas while a supported spectator camera renders.
-            if (_panelCanvas == null || !_panelCanvas.enabled || !_timer.Config.ModEnabled ||
-                _timer.Config.ShowPanelInCameras || camera.stereoEnabled) return;
-            if ((camera.cullingMask & (1 << _panelCanvas.gameObject.layer)) == 0) return;
-            if ((_cameraPlus == null || camera.GetComponentInParent(_cameraPlus) == null) &&
-                (_camera2 == null || camera.GetComponentInParent(_camera2) == null)) return;
-            _hiddenFor = camera;
-            _panelCanvas.enabled = false;
+            if (!_isolated || !_timer.ShowPanel) return;
+            bool spectator = (_cameraPlus != null && camera.GetComponentInParent(_cameraPlus) != null) ||
+                             (_camera2 != null && camera.GetComponentInParent(_camera2) != null);
+            int original = camera.cullingMask;
+            int mask = PanelVisibility.ForCamera(original, _uiLayer, spectator);
+            if (mask == original) return;
+            _filtered[camera] = original;
+            camera.cullingMask = mask;
         }
 
         private void AfterCamera(Camera camera)
         {
-            if (_hiddenFor != camera) return;
-            if (_panelCanvas != null) _panelCanvas.enabled = true;
-            _hiddenFor = null;
+            if (!_filtered.TryGetValue(camera, out int original)) return;
+            camera.cullingMask = PanelVisibility.Restore(camera.cullingMask, original);
+            _filtered.Remove(camera);
         }
 
         private void OnDisable()
         {
             Camera.onPreCull -= BeforeCamera;
             Camera.onPostRender -= AfterCamera;
-            if (_hiddenFor != null) AfterCamera(_hiddenFor);
+            foreach (var pair in _filtered)
+                if (pair.Key != null) pair.Key.cullingMask = PanelVisibility.Restore(pair.Key.cullingMask, pair.Value);
+            _filtered.Clear();
         }
 
         private void OnDestroy()
@@ -239,11 +260,24 @@ namespace EventTimeKeeper
             RenderTime();
         }
 
+        private GameplayPanelInput _gameInput;
+
+        internal void SceneChanged()
+        {
+            if (_screen == null || _gameInput == null) return;
+            // BSML's menu hint controller is inactive while the song is loaded.
+            foreach (var hint in _screen.GetComponentsInChildren<HMUI.HoverHint>(true))
+                hint.enabled = _timer.InMenu;
+            _gameInput.ChangeScene(_timer.SceneName == "GameCore" && _timer.ShowPanel);
+            _screen.gameObject.SetActive(_timer.ShowPanel);
+        }
+
         private void Update()
         {
             if (_screen == null || _time == null) return;
             if (!_dragging && _positionLocked != _settings.PositionLocked) UpdatePositionLock();
-            bool enabled = _timer.Config.ModEnabled;
+            UpdatePanelLayer();
+            bool enabled = _timer.ShowPanel;
             if (_screen.gameObject.activeSelf != enabled)
             {
                 _screen.gameObject.SetActive(enabled);
@@ -255,7 +289,9 @@ namespace EventTimeKeeper
         // BSML moves the handle in Update. Read the resulting pose afterwards.
         private void LateUpdate()
         {
-            if (!_dragging || _screen == null || !_timer.Config.ModEnabled) return;
+            if (_screen == null || !_timer.ShowPanel) return;
+            if (!_timer.InMenu && !_dragging) _gameInput?.Update();
+            if (!_dragging) return;
             var panel = _screen.transform;
             _settings.PreviewPlacement(panel.position, panel.rotation);
         }

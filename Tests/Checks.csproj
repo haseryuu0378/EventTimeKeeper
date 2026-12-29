@@ -7,6 +7,7 @@
   <ItemGroup>
     <EmbeddedResource Include="..\src\EventTimeKeeper\UI\Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
     <Reference Include="IPA.Loader" HintPath="$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll" />
+    <Compile Include="..\src\EventTimeKeeper\UI\PanelVisibility.cs" />
     <Compile Include="..\src\EventTimeKeeper\Audio\AudioGain.cs" />
     <Compile Include="..\src\EventTimeKeeper\Timing\ClockText.cs" />
     <Compile Include="..\src\EventTimeKeeper\Timing\StopwatchSession.cs" />

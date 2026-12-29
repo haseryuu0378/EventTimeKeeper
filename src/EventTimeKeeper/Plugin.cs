@@ -16,7 +16,7 @@ namespace EventTimeKeeper
     {
         internal const string DisplayName = "EventTimeKeeper";
 
-        // The session outlives each menu scene. Only the display is scene-bound.
+        // Build the BSML panel in the menu and retain it for gameplay and pause.
         private readonly StopwatchSession _session;
         private AlarmPlayer _alarm;
         private ModSettings _settings;
@@ -60,16 +60,18 @@ namespace EventTimeKeeper
 
         private void UpdateScene(Scene scene)
         {
-            HideDisplay();
             _session.SceneName = scene.name;
             if (_session.InMenu)
             {
+                HideDisplay();
                 _display = new GameObject("EventTimeKeeper").AddComponent<StopwatchController>();
+                Object.DontDestroyOnLoad(_display.gameObject);
                 _display.Initialize(_session, _settings, _alarm, RegisterSettings);
             }
             else
             {
                 _alarm.StopPreview();
+                if (_display != null) _display.SceneChanged();
             }
         }
 
