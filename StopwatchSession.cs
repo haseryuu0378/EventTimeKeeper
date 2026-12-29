@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using IPA.Config.Data;
+using IPA.Config.Stores;
+using IPA.Config.Stores.Attributes;
+using IPA.Config.Stores.Converters;
+
+namespace EventTimeKeeper
+{
+    public sealed class AlarmEntry
+    {
+        public int Minutes { get; set; } = 10;
+        public bool Enabled { get; set; } = true;
+        public string SoundFile { get; set; } = SoundFiles.DefaultName;
+        public int Volume { get; set; } = 100;
+        internal bool MissingValues { get; set; }
+    }
+
+    public sealed class AlarmConverter : ValueConverter<AlarmEntry>
+    {
+        public override Value ToValue(AlarmEntry alarm, object parent)
+        {
+            var map = Value.Map();
+            // BSIPA serializes entries in insertion order. Indexer assignment skips that list.
+            map.Add("Minutes", Value.Integer(alarm.Minutes));
+            map.Add("Enabled", Value.Bool(alarm.Enabled));
+            map.Add("SoundFile", Value.Text(alarm.SoundFile));
+            map.Add("Volume", Value.Integer(alarm.Volume));
+            return map;
+        }
+
+        public override AlarmEntry FromValue(Value value, object parent)
+        {
+            if (!(value is Map map)) return null;
+            var alarm = new AlarmEntry { MissingValues = !map.Any() };
+            if (map.TryGetValue("Minutes", out var m) && m is Integer minutes)
+                alarm.Minutes = (int)Math.Max(1L, Math.Min(180L, minutes.Value));
+            if (map.TryGetValue("Enabled", out var e) && e is IPA.Config.Data.Boolean enabled)
+                alarm.Enabled = enabled.Value;
+            if (map.TryGetValue("SoundFile", out var f) && f is Text file)
+                alarm.SoundFile = file.Value;
+            if (map.TryGetValue("Volume", out var v) && v is Integer volume)
+                alarm.Volume = (int)Math.Max(0L, Math.Min(300L, volume.Value));
+            return alarm;
+        }
+    }
+
+    public class StopwatchConfig
+    {
+        public virtual float X { get; set; } = -1.35f;
+        public virtual float Y { get; set; } = 0.035f;
+        public virtual float Z { get; set; } = 1.75f;
+        public virtual float Tilt { get; set; } = 90f;
+        public virtual float Yaw { get; set; }
+        public virtual float Roll { get; set; }
+        public virtual bool PositionLocked { get; set; } = true;
+        public virtual bool ControlsLocked { get; set; }
+        public virtual int AlarmVolume { get; set; } = 80;
+        public virtual bool DesktopEnabled { get; set; } = true;
+        public virtual bool DesktopMenu { get; set; } = true;
+        public virtual bool DesktopGameplay { get; set; } = true;
+        // Keep the original key for existing installations. Both clocks use it.
+        public virtual bool DesktopMilliseconds { get; set; } = true;
+        public virtual bool ShowHours { get; set; }
+        public virtual int DesktopCorner { get; set; }
+        public virtual int DesktopX { get; set; } = -1;
+        public virtual int DesktopY { get; set; } = -1;
+        public virtual int DesktopSize { get; set; } = 1;
+        public virtual int DesktopColor { get; set; }
+        public virtual int DesktopTextRgb { get; set; } = -1;
+        public virtual int DesktopBackgroundRgb { get; set; }
+        public virtual int DesktopOpacity { get; set; } = 50;
+        public virtual bool AlarmEnabled { get; set; }
+        public virtual bool PlayImmediately { get; set; } = true;
+        public virtual string OutputDevice { get; set; } = "";
+
+        [UseConverter(typeof(ListConverter<AlarmEntry, AlarmConverter>))]
+        public virtual List<AlarmEntry> Alarms { get; set; } = new List<AlarmEntry>
+        {
+            new AlarmEntry(),
+            new AlarmEntry { Minutes = 12, SoundFile = SoundFiles.SecondName },
+            new AlarmEntry { Minutes = 15, SoundFile = SoundFiles.ThirdName }
+        };
+    }
+
+    internal sealed class StopwatchSession
+    {
+        private readonly Stopwatch _timer = new Stopwatch();
+        private readonly HashSet<AlarmEntry> _played = new HashSet<AlarmEntry>();
+        internal StopwatchConfig Config { get; }
+        internal string SceneName { get; set; }
+        internal bool InMenu => SceneName == "MainMenu";
+        internal bool ShowDesktop => Config.DesktopEnabled &&
+            (InMenu ? Config.DesktopMenu : SceneName == "GameCore" && Config.DesktopGameplay);
+        internal bool IsRunning => _timer.IsRunning;
+        internal TimeSpan Elapsed => _timer.Elapsed;
+        internal IReadOnlyList<AlarmEntry> Alarms => Config.Alarms;
+
+        // Sample once per rendered frame, even when the two views draw at different times.
+        private int _sampleFrame = -1;
+        private TimeSpan _sample;
+        private string _text;
+        private bool _milliseconds, _hours;
+
+        internal string DisplayText(int frame)
+        {
+            if (_text == null || (IsRunning && frame != _sampleFrame))
+            {
+                _sampleFrame = frame;
+                _sample = Elapsed;
+                _text = null;
+            }
+            if (_text == null || _milliseconds != Config.DesktopMilliseconds || _hours != Config.ShowHours)
+            {
+                _milliseconds = Config.DesktopMilliseconds;
+                _hours = Config.ShowHours;
+                _text = FormatTime(_sample, _milliseconds, _hours);
+            }
+            return _text;
+        }
+
+        internal static string FormatTime(TimeSpan elapsed, bool milliseconds, bool showHours = false)
+        {
+            if (showHours && elapsed.Ticks >= TimeSpan.TicksPerHour)
+                return string.Format(CultureInfo.InvariantCulture,
+                    milliseconds ? "{0:00}:{1:00}:{2:00}.{3:000}" : "{0:00}:{1:00}:{2:00}",
+                    elapsed.Ticks / TimeSpan.TicksPerHour, elapsed.Minutes, elapsed.Seconds, elapsed.Milliseconds);
+            return string.Format(CultureInfo.InvariantCulture, milliseconds ? "{0:00}:{1:00}.{2:000}" : "{0:00}:{1:00}",
+                elapsed.Ticks / TimeSpan.TicksPerMinute, elapsed.Seconds, elapsed.Milliseconds);
+        }
+
+        internal static int DesktopOffset(int screen, int clock, int margin, int percent)
+        {
+            int room = Math.Max(0, screen - clock);
+            int inset = Math.Min(room / 2, margin);
+            return inset + (int)Math.Round((room - 2 * inset) * (Math.Max(0, Math.Min(100, percent)) / 100d));
+        }
+
+        internal StopwatchSession(StopwatchConfig config)
+        {
+            Config = config;
+            // Migrate the four original corners and three preset colors once.
+            int corner = Math.Max(0, Math.Min(3, config.DesktopCorner));
+            if (config.DesktopX < 0) config.DesktopX = corner % 2 == 0 ? 100 : 0;
+            if (config.DesktopY < 0) config.DesktopY = corner < 2 ? 0 : 100;
+            if (config.DesktopX > 100) config.DesktopX = 100;
+            if (config.DesktopY > 100) config.DesktopY = 100;
+            if (config.DesktopTextRgb < 0)
+                config.DesktopTextRgb = config.DesktopColor == 1 ? 0x66F5FF : config.DesktopColor == 2 ? 0xFFD940 : 0xFFFFFF;
+            Config.AlarmVolume = Math.Max(0, Math.Min(300, Config.AlarmVolume));
+            if (config.Alarms == null) config.Alarms = new StopwatchConfig().Alarms;
+            if (config.Alarms.Any(a => a != null && a.MissingValues))
+            {
+                // The old serializer wrote {} for each alarm. Keep the count and any intact entries.
+                var defaults = new StopwatchConfig().Alarms;
+                config.Alarms = config.Alarms.Select((a, i) => a == null || !a.MissingValues
+                    ? a : i < defaults.Count ? defaults[i] : new AlarmEntry()).ToList();
+            }
+            if (config.Alarms.Contains(null))
+                config.Alarms = config.Alarms.Where(a => a != null).ToList();
+            foreach (var alarm in Alarms) alarm.Minutes = ClampMinutes(alarm.Minutes);
+        }
+
+        internal void ToggleRunning()
+        {
+            if (Config.ControlsLocked) return;
+            _text = null;
+            if (IsRunning) _timer.Stop();
+            else _timer.Start();
+        }
+
+        internal void Reset()
+        {
+            if (IsRunning || Config.ControlsLocked) return;
+            _timer.Reset();
+            _text = null;
+            _played.Clear();
+        }
+
+        internal void ToggleAlarm()
+        {
+            if (Config.ControlsLocked) return;
+            Config.AlarmEnabled = !Config.AlarmEnabled;
+            foreach (var alarm in Alarms)
+                if (Elapsed.TotalMinutes >= alarm.Minutes) _played.Add(alarm);
+        }
+
+        private static int ClampMinutes(int minutes) => Math.Max(1, Math.Min(180, minutes));
+
+        // Assign a new list so BSIPA also saves structural changes and edits to plain entries.
+        internal void AddAlarm()
+        {
+            var alarm = new AlarmEntry();
+            Config.Alarms = Alarms.Append(alarm).ToList();
+            if (Elapsed.TotalMinutes >= alarm.Minutes) _played.Add(alarm);
+        }
+
+        internal void DeleteAlarm(int index)
+        {
+            var entries = Alarms.ToList();
+            _played.Remove(entries[index]);
+            entries.RemoveAt(index);
+            Config.Alarms = entries;
+        }
+
+        // Retain the previous maximum even when both sliders amplify the same sound.
+        internal float PlaybackGain(AlarmEntry alarm) =>
+            Math.Min(3f, Math.Clamp(Config.AlarmVolume, 0, 300) * Math.Clamp(alarm.Volume, 0, 300) / 10000f);
+
+        internal void EditAlarm(int index, int minutes, bool enabled, string file, int? volume = null)
+        {
+            minutes = ClampMinutes(minutes);
+            var old = Alarms[index];
+            int level = Math.Clamp(volume ?? old.Volume, 0, 300);
+            if (minutes == old.Minutes && enabled == old.Enabled && file == old.SoundFile && level == old.Volume) return;
+
+            var replacement = new AlarmEntry { Minutes = minutes, Enabled = enabled, SoundFile = file, Volume = level };
+            bool alreadyPlayed = _played.Remove(old);
+            bool rescheduled = minutes != old.Minutes || enabled != old.Enabled;
+            if (rescheduled ? Elapsed.TotalMinutes >= minutes : alreadyPlayed)
+                _played.Add(replacement);
+            var entries = Alarms.ToList();
+            entries[index] = replacement;
+            Config.Alarms = entries;
+        }
+
+        // Leave deferred alarms unconsumed until the player can play them, one at a time.
+        internal AlarmEntry TakeDueAlarm(TimeSpan elapsed)
+        {
+            if (!Config.AlarmEnabled || (!InMenu && !Config.PlayImmediately)) return null;
+            AlarmEntry next = null;
+            var minutes = elapsed.TotalMinutes;
+            var entries = Alarms;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var alarm = entries[i];
+                if (alarm.Enabled && alarm.Minutes <= minutes && !_played.Contains(alarm)
+                    && (next == null || alarm.Minutes < next.Minutes))
+                    next = alarm;
+            }
+            if (next != null) _played.Add(next);
+            return next;
+        }
+    }
+}

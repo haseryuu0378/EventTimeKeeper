@@ -1,0 +1,49 @@
+<settings-container>
+  <toggle-setting text="PC画面に時計を表示" value="desktop-enabled" apply-on-change="true" />
+  <toggle-setting text="PC表示：メニュー中" value="desktop-menu" apply-on-change="true" />
+  <toggle-setting text="PC表示：プレイ中" value="desktop-game" apply-on-change="true" />
+  <toggle-setting text="ミリ秒を表示（VR・PC）" value="desktop-ms" apply-on-change="true" />
+  <toggle-setting text="1時間から時分秒で表示" value="show-hours" apply-on-change="true"
+                  hover-hint="VR・PC共通。ONで 01:00:00、OFFで 60:00 と表示します。" />
+  <dropdown-list-setting id="pc-location" text="PCの表示位置" value="desktop-position" options="positions" apply-on-change="true" />
+  <slider-setting id="pc-x" text="PCの横位置 (%)" value="desktop-x" min="0" max="100" increment="1" integer-only="true"
+                  show-buttons="true" apply-on-change="true" hover-hint="0で左端、50で中央、100で右端" />
+  <slider-setting id="pc-y" text="PCの縦位置 (%)" value="desktop-y" min="0" max="100" increment="1" integer-only="true"
+                  show-buttons="true" apply-on-change="true" hover-hint="0で上端、50で中央、100で下端" />
+  <dropdown-list-setting text="PCの文字サイズ" value="desktop-size" options="sizes" apply-on-change="true" />
+  <color-setting text="PCの文字色" value="desktop-color" apply-on-change="true" />
+  <color-setting text="PCの背景色" value="desktop-background" apply-on-change="true" hover-hint="背景を表示するには不透明度を上げてください。" />
+  <slider-setting text="PCの背景の不透明度 (%)" value="desktop-opacity" min="0" max="100" increment="5" integer-only="true" apply-on-change="true" />
+  <dropdown-list-setting id="alarm-list" text="編集するアラーム" value="alarm-choice" options="alarm-labels" apply-on-change="true" />
+  <horizontal child-align="MiddleCenter" spacing="3">
+    <button text="Add" on-click="add-alarm" hover-hint="10分のアラームを追加" />
+    <button id="delete" text="Del" on-click="delete-alarm" hover-hint="選択中のアラームを削除" />
+  </horizontal>
+  <toggle-setting id="enabled-toggle" text="このアラームを有効にする" value="enabled" apply-on-change="true" />
+  <slider-setting id="minutes-slider" text="経過時間 (分)" value="minutes" min="1" max="180" increment="1"
+                  integer-only="true" show-buttons="true" apply-on-change="true" />
+  <dropdown-list-setting id="file-list" text="アラーム音" value="selected" options="files" apply-on-change="true" />
+  <horizontal child-align="MiddleCenter" spacing="3">
+    <button text="音声リロード" on-click="refresh-files" hover-hint="音声ファイルと出力機器を再読み込みします" />
+    <text id="reload-status" text="" align="Center" font-size="3.3" />
+  </horizontal>
+  <slider-setting text="全体音量 (%)" value="alarm-volume" min="0" max="300" increment="5" integer-only="true"
+                  show-buttons="true" apply-on-change="true" hover-hint="全アラーム共通。0%で全て消音します。" />
+  <slider-setting id="entry-volume-slider" text="個別音量 (%)" value="entry-volume" min="0" max="300" increment="5" integer-only="true"
+                  show-buttons="true" apply-on-change="true" hover-hint="選択中のアラームに適用。100%で全体音量と同じになります。" />
+  <text id="playback-volume" text="再生音量" align="Center" font-size="3.6" />
+  <horizontal child-align="MiddleCenter" spacing="2">
+    <button id="preview-button" text="試聴" on-click="preview" />
+    <button text="音を止める" on-click="silence" />
+  </horizontal>
+  <toggle-setting text="プレイ中もすぐ鳴らす" value="immediate" apply-on-change="true"
+                  hover-hint="OFF の場合、メニューに戻ったときに順番に鳴ります。" />
+  <dropdown-list-setting id="output-list" text="出力先（全アラーム）" value="output" options="outputs" apply-on-change="true" />
+  <slider-setting id="x-slider" text="VRの左右 (m)" value="x" min="-3" max="3" increment="0.05" apply-on-change="true" />
+  <slider-setting id="y-slider" text="高さ (m)" value="y" min="0.01" max="2.51" increment="0.025" apply-on-change="true" />
+  <slider-setting id="z-slider" text="前方の距離 (m)" value="z" min="0.5" max="4" increment="0.05" apply-on-change="true" />
+  <slider-setting id="tilt-slider" text="傾き (°)" value="tilt" min="-180" max="180" increment="5" apply-on-change="true" />
+  <horizontal child-align="MiddleCenter">
+    <button text="表示位置を初期値に戻す" on-click="defaults" />
+  </horizontal>
+</settings-container>

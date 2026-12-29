@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>netcoreapp3.1</TargetFramework>
+    <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(USERPROFILE)\BSManager\BSInstances\1.40.8</BeatSaberDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="IPA.Loader" HintPath="$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll" />
+    <Compile Include="..\DeviceOutput.cs" />
+    <Compile Include="..\StopwatchSession.cs" />
+    <Compile Include="..\SoundFiles.cs" />
+  </ItemGroup>
+</Project>

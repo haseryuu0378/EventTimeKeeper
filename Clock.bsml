@@ -1,0 +1,22 @@
+<bg>
+  <text id="time" text="00:00.000" align="Center" font-size="11" bold="true"
+        font-color="#67F4FF" word-wrapping="false" anchor-min="0.5 0.5" anchor-max="0.5 0.5"
+        anchored-position="-14 8" size-delta="80 16" />
+  <button id="position-lock" text=" " on-click="toggle-position" font-size="3.4"
+          hover-hint="解除すると数字をトリガーでつかんで移動できます"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="43 8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
+  <button id="controls-lock" text="LOCK" on-click="toggle-controls" font-size="3.3"
+          hover-hint="スタート・ストップ・リセット・アラームの操作をロックします"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-43 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
+  <button id="timer-button" text="START" on-click="toggle-timer" font-size="3.3"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-14 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
+  <button id="reset-button" text="RESET" on-click="reset" font-size="3.3"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="14 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
+  <button id="alarm-button" text="ALARM OFF" on-click="toggle-alarm" font-size="3.3"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="43 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
+</bg>
