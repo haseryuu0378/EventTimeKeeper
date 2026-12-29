@@ -1,4 +1,4 @@
-# EventTimeKeeper 0.8.0
+# EventTimeKeeper 0.9.0
 
 イベントの持ち時間を計測し、複数のタイミングでアラームを鳴らせます。DLL は `EventTimeKeeper.dll`、設定は `UserData\EventTimeKeeper.json`、音声フォルダは `UserData\EventTimeKeeper` です。
 
@@ -8,7 +8,7 @@ BSManager の Beat Saber 1.40.8 向けのストップウォッチです。VR メ
 
 旧版から手動で移行する場合はゲームを終了し、旧 DLL と設定、音声をバックアップしてください。旧 DLL `StageStopwatch.dll` は Plugins の外に移し、`UserData\Stage Stopwatch.json` を `EventTimeKeeper.json` に、`UserData\StageStopwatch` フォルダを `EventTimeKeeper` に変更します。新しい名前のファイルやフォルダがすでにある場合は上書きせず、内容を確認してください。
 
-ゲームを終了してから `dist\EventTimeKeeper.dll` を対象インスタンスの `Plugins` にコピーし、BSManager から起動します。
+ゲームを終了し、配布 ZIP の `Plugins` と `UserData` を対象インスタンスに展開します。手動ビルドの場合は `dist\EventTimeKeeper.dll` を `Plugins` へ、`Samples` 内の MP3 を `UserData\EventTimeKeeper` へコピーしてください。旧版で `10min.mp3`、`12min.mp3`、`15min.mp3` を独自の音声に差し替えている場合は、先に別名で退避してください。
 
 ## 操作
 
@@ -54,9 +54,11 @@ PC ウィンドウには経過時間だけを重ねます。初期状態では�
 
 | スタートからの経過時間 | ファイル | 初期音 |
 | --- | --- | --- |
-| 10分 | `alarm.wav` | Windows Notify Calendar |
-| 12分 | `alarm-2.wav` | Windows Notify |
-| 15分 | `alarm-3.wav` | Windows Notify Messaging |
+| 10分 | `10min.mp3` | 10分経過ー |
+| 12分 | `12min.mp3` | 12分だよ！ |
+| 15分 | `15min.mp3` | 15分やばいよ！ |
+
+従来の音声は `-original.mp3` と `-natural.mp3`、Windows の通知音は `alarm.wav`、`alarm-2.wav`、`alarm-3.wav` から選べます。設定を引き継ぐ場合は「編集するアラーム」で各項目を選び、「アラーム音」で使いたいファイルを選んでください。
 
 - Add で10分のアラームを追加し、Del で選択中の1件を削除します。全件削除後も Add で再登録できます。音声ファイルは削除されません。
 - 各アラームは1回の計測につき1度鳴ります。同じ時間に複数設定した場合は登録順に再生します。過ぎた時間への変更や後からの有効化では鳴りません。再計測は STOP → RESET → START の順です。
@@ -72,7 +74,7 @@ PC ウィンドウには経過時間だけを重ねます。初期状態では�
 2. ゲームを終了せずに MODS → EventTimeKeeper の「音声リロード」を押します。読み込み件数を確認し、「アラーム音」のリストからファイル名を選びます。
 3. 「試聴」で確認します。「音を止める」で途中停止できます。
 
-同じ名前で差し替えた場合も次の再生時に読み直します。初期音3件のうち不足しているファイルがあれば、起動時のメニュー初期化または一覧更新時に Windows の Media フォルダから標準通知音をコピーします。既存の音声ファイルは上書きしません。
+同じ名前で差し替えた場合も次の再生時に読み直します。Windows 通知音の WAV が不足している場合は、起動時のメニュー初期化または一覧更新時に Windows の Media フォルダから標準通知音をコピーします。既存の音声ファイルは上書きしません。
 
 ## ビルドと確認
 

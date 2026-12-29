@@ -50,11 +50,11 @@ namespace EventTimeKeeper
             session.ToggleRunning();
             session.SceneName = "GameCore";
             Check(session.TakeDueAlarm(due - TimeSpan.FromTicks(1)) == null, "Not early");
-            Check(session.TakeDueAlarm(due)?.SoundFile == "alarm.wav", "Immediate during gameplay");
+            Check(session.TakeDueAlarm(due)?.SoundFile == "10min.mp3", "Immediate during gameplay");
             session.SceneName = "MainMenu";
             Check(session.TakeDueAlarm(due) == null, "No repeat on return");
-            Check(session.TakeDueAlarm(TimeSpan.FromMinutes(12))?.SoundFile == "alarm-2.wav", "Second sound");
-            Check(session.TakeDueAlarm(TimeSpan.FromMinutes(15))?.SoundFile == "alarm-3.wav", "Third sound");
+            Check(session.TakeDueAlarm(TimeSpan.FromMinutes(12))?.SoundFile == "12min.mp3", "Second sound");
+            Check(session.TakeDueAlarm(TimeSpan.FromMinutes(15))?.SoundFile == "15min.mp3", "Third sound");
             session.ToggleRunning();
             session.Reset();
             config.PlayImmediately = false;
@@ -317,6 +317,29 @@ namespace EventTimeKeeper
                 File.Delete(files.Resolve(names[1]));
                 files.Refresh(session);
                 Check(session.Alarms[0].SoundFile == names[0], "Deleted file fallback");
+                string[] clips = { "10min.mp3", "12min.mp3", "15min.mp3", "10min-original.mp3", "12min-natural.mp3" };
+                try
+                {
+                    foreach (var clip in clips) File.WriteAllBytes(Path.Combine(files.Folder, clip), new byte[] { 42 });
+                    var fresh = new StopwatchSession(new StopwatchConfig { AlarmEnabled = true });
+                    files.Refresh(fresh);
+                    Check(fresh.Alarms.Select(a => a.SoundFile).SequenceEqual(clips.Take(3)),
+                        "Fresh install assigns one matching MP3 to each preset");
+                    Check(files.Names.Contains(clips[3]) && files.Names.Contains(clips[4]) && files.Names.Contains("alarm.wav"),
+                        "Original, natural and Windows sounds remain selectable");
+                    fresh.EditAlarm(0, 10, true, clips[3], 135);
+                    fresh.EditAlarm(1, 12, true, "missing.mp3");
+                    fresh.EditAlarm(2, 15, true, "missing.mp3");
+                    files.Refresh(fresh);
+                    Check(fresh.Alarms[0].SoundFile == clips[3] && fresh.Alarms[0].Volume == 135,
+                        "Reload keeps user-selected prior recording and volume");
+                    Check(fresh.Alarms[1].SoundFile == clips[1] && fresh.Alarms[2].SoundFile == clips[2],
+                        "Missing selections fall back to their own minute announcements");
+                }
+                finally
+                {
+                    foreach (var clip in clips) File.Delete(Path.Combine(files.Folder, clip));
+                }
             }
             finally
             {
