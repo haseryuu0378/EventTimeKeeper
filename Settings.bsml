@@ -14,7 +14,7 @@
       <toggle-setting text="ミリ秒を表示（VR・PC）" value="desktop-ms" apply-on-change="true" />
       <toggle-setting text="1時間から時分秒で表示" value="show-hours" apply-on-change="true"
                       hover-hint="VR・PC共通。ONで 01:00:00、OFFで 60:00 と表示します。" />
-      <slider-setting text="ゲーム内パネルのサイズ (%)" value="panel-size" min="70" max="130" increment="15" integer-only="true"
+      <slider-setting text="パネルサイズ (%)" value="panel-size" min="70" max="130" increment="15" integer-only="true"
                       show-buttons="true" apply-on-change="true" hover-hint="時計と操作ボタンの大きさを変更します。標準は100%です。" />
       <toggle-setting text="ゲーム内パネルを配信カメラに表示" value="camera-panel" apply-on-change="true"
                       hover-hint="CameraPlus・Camera2 共通。メニュー中の時計と操作ボタンを映します。PC用の数字は別設定です。" />

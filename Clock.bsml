@@ -6,17 +6,17 @@
           hover-hint="解除すると数字をトリガーでつかんで移動できます"
           anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="43 8"
           horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
-  <button id="controls-lock" text="LOCK" on-click="toggle-controls" font-size="3.3"
+  <button id="controls-lock" text="LOCK" on-click="toggle-controls" font-size="6.2"
           hover-hint="スタート・ストップ・リセット・アラームの操作をロックします"
-          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-43 -8"
-          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
-  <button id="timer-button" text="START" on-click="toggle-timer" font-size="3.3"
-          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-14 -8"
-          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
-  <button id="reset-button" text="RESET" on-click="reset" font-size="3.3"
-          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="14 -8"
-          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
-  <button id="alarm-button" text="ALARM OFF" on-click="toggle-alarm" font-size="3.3"
-          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="43 -8"
-          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="26 10" />
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-44 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="25 12" />
+  <button id="timer-button" text="START" on-click="toggle-timer" font-size="6.2"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-17 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="25 12" />
+  <button id="reset-button" text="RESET" on-click="reset" font-size="6.2"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="10 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="25 12" />
+  <button id="alarm-button" text="ALARM OFF" on-click="toggle-alarm" font-size="6.2"
+          anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="40 -8"
+          horizontal-fit="Unconstrained" vertical-fit="Unconstrained" size-delta="31 12" />
 </bg>

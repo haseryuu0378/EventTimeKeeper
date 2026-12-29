@@ -61,6 +61,15 @@ namespace EventTimeKeeper
                 var markup = Utilities.GetResourceContent(
                     typeof(StopwatchController).Assembly, "EventTimeKeeper.Clock.bsml");
                 BSMLParser.Instance.Parse(markup, _screen.gameObject, this);
+                // Fit long labels such as ALARM OFF and multi-digit alarm counts on one line.
+                foreach (var button in new[] { _controlsLock, _timerButton, _reset, _alarm })
+                {
+                    var label = button.GetComponentInChildren<TMP_Text>(true);
+                    label.enableWordWrapping = false;
+                    label.fontSizeMin = 2.5f;
+                    label.fontSizeMax = label.fontSize;
+                    label.enableAutoSizing = true;
+                }
                 _time.enableAutoSizing = false;
                 _time.richText = true;
                 _time.raycastTarget = false;

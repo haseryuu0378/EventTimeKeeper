@@ -4,7 +4,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>EventTimeKeeper</AssemblyName>
     <RootNamespace>EventTimeKeeper</RootNamespace>
-    <Version>0.13.0</Version>
+    <Version>0.13.1</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Product>EventTimeKeeper</Product>
     <Authors>haseryuu0378</Authors>
