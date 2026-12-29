@@ -51,14 +51,15 @@ namespace EventTimeKeeper
     public class StopwatchConfig
     {
         public virtual float X { get; set; } = -1.35f;
-        public virtual float Y { get; set; } = 0.035f;
+        public virtual float Y { get; set; } = 0.10f;
         public virtual float Z { get; set; } = 1.75f;
-        public virtual float Tilt { get; set; } = 90f;
-        public virtual float Yaw { get; set; }
+        public virtual float Tilt { get; set; } = 70f;
+        public virtual float Yaw { get; set; } = -25f;
         public virtual float Roll { get; set; }
         public virtual bool PositionLocked { get; set; } = true;
         public virtual bool ControlsLocked { get; set; }
         public virtual int AlarmVolume { get; set; } = 80;
+        public virtual bool ShowPanelInCameras { get; set; }
         public virtual bool DesktopEnabled { get; set; } = true;
         public virtual bool DesktopMenu { get; set; } = true;
         public virtual bool DesktopGameplay { get; set; } = true;

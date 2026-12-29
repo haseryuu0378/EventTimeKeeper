@@ -24,7 +24,7 @@ namespace EventTimeKeeper
                 "Main and alarm tabs");
             var list = tabs[1].Descendants("custom-list").Single();
             var editor = tabs[1].Descendants().Single(e => (string)e.Attribute("id") == "editor");
-            foreach (var value in new[] { "output", "alarm-volume", "immediate" })
+            foreach (var value in new[] { "output", "alarm-volume", "immediate", "camera-panel" })
                 Check(root.Descendants().Single(e => (string)e.Attribute("value") == value).Ancestors().Contains(tabs[0]),
                     "Shared setting only on Main: " + value);
             Check(editor.Descendants().Attributes("value").Select(a => a.Value).OrderBy(v => v)
@@ -114,6 +114,7 @@ namespace EventTimeKeeper
             CheckDevices(args.FirstOrDefault());
             CheckSettings();
             CheckDesktop();
+            CheckPanel();
             CheckLocksAndVolume();
             CheckIndividualVolume();
         }
@@ -151,6 +152,22 @@ namespace EventTimeKeeper
             Check(converter.FromValue(legacy, config).Volume == 100, "Old saved alarms retain their level");
             legacy.Add("Volume", IPA.Config.Data.Value.Integer(500));
             Check(converter.FromValue(legacy, config).Volume == 300, "Stored volume limited to slider range");
+        }
+
+        private static void CheckPanel()
+        {
+            var config = new StopwatchConfig();
+            var session = new StopwatchSession(config);
+            Check(config.X == -1.35f && config.Z == 1.75f && config.Tilt == 70f && config.Yaw == -25f && config.Roll == 0,
+                "Default panel faces the player from the left");
+            Check(config.Y - 0.17 * Math.Cos(config.Tilt * Math.PI / 180) > 0.035,
+                "Tilted panel clears the floor");
+            Check(!config.ShowPanelInCameras, "Camera panel hidden by default");
+            session.SceneName = "MainMenu";
+            config.ShowPanelInCameras = true;
+            Check(session.ShowDesktop, "Camera panel leaves desktop clock enabled");
+            config.DesktopEnabled = false;
+            Check(config.ShowPanelInCameras && !session.ShowDesktop, "Desktop clock independent of camera panel");
         }
 
         private static void CheckLocksAndVolume()

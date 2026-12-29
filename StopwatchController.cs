@@ -74,7 +74,7 @@ namespace EventTimeKeeper
                 RefreshControls();
                 _settings.PositionChanged += MoveScreen;
                 _settings.AlarmChanged += UpdateAlarm;
-                ConfigureHeadsetLayer();
+                ConfigureCameras();
             }
             catch (Exception ex)
             {
@@ -83,37 +83,68 @@ namespace EventTimeKeeper
             }
         }
 
-        // NalulunaUtils also configures CameraPlus to exclude this layer.
-        // Keep the normal UI layer in desktop-only mode and on unpatched cameras.
-        private int _headsetLayer;
+        private int _headsetLayer = -1;
+        private bool _headsetReady;
+        private int _normalLayer;
+        private Type _cameraPlus, _camera2;
+        private Canvas _panelCanvas;
+        private Camera _hiddenFor;
 
-        private void ConfigureHeadsetLayer()
+        private void ConfigureCameras()
         {
+            _panelCanvas = _screen.GetComponent<Canvas>();
+            _normalLayer = _screen.gameObject.layer;
+            _cameraPlus = PluginManager.GetPluginFromId("CameraPlus")?.Assembly?.GetType("CameraPlus.Behaviours.CameraPlusBehaviour");
+            _camera2 = PluginManager.GetPluginFromId("Camera2")?.Assembly?.GetType("Camera2.Behaviours.Cam2");
             try
             {
                 var layers = PluginManager.GetPluginFromId("NalulunaUtils")?.Assembly?.GetType("NalulunaUtils.Layers");
                 if (layers?.GetField("hmdOnly")?.GetValue(null) is int layer && layer > 0 && layer < 32)
-                {
                     _headsetLayer = layer;
-                    Camera.onPreCull += CheckHeadsetCamera;
-                }
             }
             catch (Exception ex)
             {
                 Plugin.Log.Warn("Cannot detect the optional headset layer: " + ex.Message);
             }
+            Camera.onPreCull += BeforeCamera;
+            Camera.onPostRender += AfterCamera;
         }
 
-        private void CheckHeadsetCamera(Camera camera)
+        private void BeforeCamera(Camera camera)
         {
-            if (!camera.stereoEnabled || (camera.cullingMask & (1 << _headsetLayer)) == 0) return;
-            Camera.onPreCull -= CheckHeadsetCamera;
-            foreach (var child in _screen.GetComponentsInChildren<Transform>(true))
-                // Keep the invisible collider on the layer used by the VR pointer.
-                if (child.gameObject != _screen.Handle) child.gameObject.layer = _headsetLayer;
+            if (_panelCanvas == null) return;
+            bool show = _timer.Config.ShowPanelInCameras;
+            if (camera.stereoEnabled && _headsetLayer >= 0 && (camera.cullingMask & (1 << _headsetLayer)) != 0)
+                _headsetReady = true;
+
+            // Keep the VR pointer collider on its original layer. Only move UI on mode changes.
+            int layer = !show && _headsetReady ? _headsetLayer : _normalLayer;
+            if (_screen.gameObject.layer != layer)
+                foreach (var child in _screen.GetComponentsInChildren<Transform>(true))
+                    if (child.gameObject != _screen.Handle) child.gameObject.layer = layer;
+
+            // Without a dedicated HMD layer, hide this canvas only for the camera
+            // rendering a spectator view. Leave camera masks and other UI intact.
+            if (show || camera.stereoEnabled || (camera.cullingMask & (1 << layer)) == 0 || !_panelCanvas.enabled) return;
+            if ((_cameraPlus == null || camera.GetComponentInParent(_cameraPlus) == null) &&
+                (_camera2 == null || camera.GetComponentInParent(_camera2) == null)) return;
+            _hiddenFor = camera;
+            _panelCanvas.enabled = false;
         }
 
-        private void OnDisable() => Camera.onPreCull -= CheckHeadsetCamera;
+        private void AfterCamera(Camera camera)
+        {
+            if (_hiddenFor != camera) return;
+            if (_panelCanvas != null) _panelCanvas.enabled = true;
+            _hiddenFor = null;
+        }
+
+        private void OnDisable()
+        {
+            Camera.onPreCull -= BeforeCamera;
+            Camera.onPostRender -= AfterCamera;
+            if (_hiddenFor != null) AfterCamera(_hiddenFor);
+        }
 
         private void OnDestroy()
         {

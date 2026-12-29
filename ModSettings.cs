@@ -61,6 +61,13 @@ namespace EventTimeKeeper
             _playbackVolume.text = $"再生音量  {percent:0.##}%{note}";
         }
 
+        [UIValue("camera-panel")]
+        private bool ShowPanelInCameras
+        {
+            get => _config.ShowPanelInCameras;
+            set { if (!_updating) _config.ShowPanelInCameras = value; }
+        }
+
         [UIValue("desktop-enabled")]
         private bool DesktopEnabled { get => _config.DesktopEnabled; set => _config.DesktopEnabled = value; }
         [UIValue("desktop-menu")]
@@ -466,7 +473,7 @@ namespace EventTimeKeeper
         private void RestorePosition()
         {
             var defaults = new StopwatchConfig();
-            SavePlacement(new Vector3(defaults.X, defaults.Y, defaults.Z), Quaternion.Euler(defaults.Tilt, 0, 0));
+            SavePlacement(new Vector3(defaults.X, defaults.Y, defaults.Z), Quaternion.Euler(defaults.Tilt, defaults.Yaw, defaults.Roll));
         }
     }
 }

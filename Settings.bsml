@@ -14,6 +14,8 @@
       <toggle-setting text="ミリ秒を表示（VR・PC）" value="desktop-ms" apply-on-change="true" />
       <toggle-setting text="1時間から時分秒で表示" value="show-hours" apply-on-change="true"
                       hover-hint="VR・PC共通。ONで 01:00:00、OFFで 60:00 と表示します。" />
+      <toggle-setting text="配信カメラに床パネルを表示" value="camera-panel" apply-on-change="true"
+                      hover-hint="CameraPlus・Camera2 共通。メニュー中の時計と操作ボタンを映します。PC用の数字は別設定です。" />
       <toggle-setting text="PC画面に時計を表示" value="desktop-enabled" apply-on-change="true" />
       <toggle-setting text="PC表示：メニュー中" value="desktop-menu" apply-on-change="true" />
       <toggle-setting text="PC表示：プレイ中" value="desktop-game" apply-on-change="true" />
