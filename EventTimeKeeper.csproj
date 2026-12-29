@@ -4,7 +4,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>EventTimeKeeper</AssemblyName>
     <RootNamespace>EventTimeKeeper</RootNamespace>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <Product>EventTimeKeeper</Product>
     <AssemblyTitle>EventTimeKeeper</AssemblyTitle>
     <Description>VR menu stopwatch with a synchronized desktop clock and alarms.</Description>
@@ -19,6 +19,7 @@
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedDir)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="HMUI"><HintPath>$(ManagedDir)\HMUI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SegmentedControl"><HintPath>$(ManagedDir)\SegmentedControl.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BeatSaber.ViewSystem"><HintPath>$(ManagedDir)\BeatSaber.ViewSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(ManagedDir)\UnityEngine.UnityWebRequestModule.dll</HintPath><Private>false</Private></Reference>

@@ -52,7 +52,7 @@ namespace EventTimeKeeper
 
         protected override void BackButtonWasPressed(ViewController topViewController)
         {
-            if (isInTransition) return;
+            if (isInTransition || _shortcut.TryBack()) return;
             _parent.DismissFlowCoordinator(this, finishedCallback: _regular.RefreshView);
         }
     }

@@ -1,49 +1,94 @@
-<settings-container>
-  <toggle-setting text="PC画面に時計を表示" value="desktop-enabled" apply-on-change="true" />
-  <toggle-setting text="PC表示：メニュー中" value="desktop-menu" apply-on-change="true" />
-  <toggle-setting text="PC表示：プレイ中" value="desktop-game" apply-on-change="true" />
-  <toggle-setting text="ミリ秒を表示（VR・PC）" value="desktop-ms" apply-on-change="true" />
-  <toggle-setting text="1時間から時分秒で表示" value="show-hours" apply-on-change="true"
-                  hover-hint="VR・PC共通。ONで 01:00:00、OFFで 60:00 と表示します。" />
-  <dropdown-list-setting id="pc-location" text="PCの表示位置" value="desktop-position" options="positions" apply-on-change="true" />
-  <slider-setting id="pc-x" text="PCの横位置 (%)" value="desktop-x" min="0" max="100" increment="1" integer-only="true"
-                  show-buttons="true" apply-on-change="true" hover-hint="0で左端、50で中央、100で右端" />
-  <slider-setting id="pc-y" text="PCの縦位置 (%)" value="desktop-y" min="0" max="100" increment="1" integer-only="true"
-                  show-buttons="true" apply-on-change="true" hover-hint="0で上端、50で中央、100で下端" />
-  <dropdown-list-setting text="PCの文字サイズ" value="desktop-size" options="sizes" apply-on-change="true" />
-  <color-setting text="PCの文字色" value="desktop-color" apply-on-change="true" />
-  <color-setting text="PCの背景色" value="desktop-background" apply-on-change="true" hover-hint="背景を表示するには不透明度を上げてください。" />
-  <slider-setting text="PCの背景の不透明度 (%)" value="desktop-opacity" min="0" max="100" increment="5" integer-only="true" apply-on-change="true" />
-  <dropdown-list-setting id="alarm-list" text="編集するアラーム" value="alarm-choice" options="alarm-labels" apply-on-change="true" />
-  <horizontal child-align="MiddleCenter" spacing="3">
-    <button text="Add" on-click="add-alarm" hover-hint="10分のアラームを追加" />
-    <button id="delete" text="Del" on-click="delete-alarm" hover-hint="選択中のアラームを削除" />
-  </horizontal>
-  <toggle-setting id="enabled-toggle" text="このアラームを有効にする" value="enabled" apply-on-change="true" />
-  <slider-setting id="minutes-slider" text="経過時間 (分)" value="minutes" min="1" max="180" increment="1"
-                  integer-only="true" show-buttons="true" apply-on-change="true" />
-  <dropdown-list-setting id="file-list" text="アラーム音" value="selected" options="files" apply-on-change="true" />
-  <horizontal child-align="MiddleCenter" spacing="3">
-    <button text="音声リロード" on-click="refresh-files" hover-hint="音声ファイルと出力機器を再読み込みします" />
-    <text id="reload-status" text="" align="Center" font-size="3.3" />
-  </horizontal>
-  <slider-setting text="全体音量 (%)" value="alarm-volume" min="0" max="300" increment="5" integer-only="true"
-                  show-buttons="true" apply-on-change="true" hover-hint="全アラーム共通。0%で全て消音します。" />
-  <slider-setting id="entry-volume-slider" text="個別音量 (%)" value="entry-volume" min="0" max="300" increment="5" integer-only="true"
-                  show-buttons="true" apply-on-change="true" hover-hint="選択中のアラームに適用。100%で全体音量と同じになります。" />
-  <text id="playback-volume" text="再生音量" align="Center" font-size="3.6" />
-  <horizontal child-align="MiddleCenter" spacing="2">
-    <button id="preview-button" text="試聴" on-click="preview" />
-    <button text="音を止める" on-click="silence" />
-  </horizontal>
-  <toggle-setting text="プレイ中もすぐ鳴らす" value="immediate" apply-on-change="true"
-                  hover-hint="OFF の場合、メニューに戻ったときに順番に鳴ります。" />
-  <dropdown-list-setting id="output-list" text="出力先（全アラーム）" value="output" options="outputs" apply-on-change="true" />
-  <slider-setting id="x-slider" text="VRの左右 (m)" value="x" min="-3" max="3" increment="0.05" apply-on-change="true" />
-  <slider-setting id="y-slider" text="高さ (m)" value="y" min="0.01" max="2.51" increment="0.025" apply-on-change="true" />
-  <slider-setting id="z-slider" text="前方の距離 (m)" value="z" min="0.5" max="4" increment="0.05" apply-on-change="true" />
-  <slider-setting id="tilt-slider" text="傾き (°)" value="tilt" min="-180" max="180" increment="5" apply-on-change="true" />
-  <horizontal child-align="MiddleCenter">
-    <button text="表示位置を初期値に戻す" on-click="defaults" />
-  </horizontal>
-</settings-container>
+<bg size-delta="0 -10" anchored-position="0 -5">
+  <tab-selector id="tabs" tab-tag="settings-tab" anchor-min="0.5 1" anchor-max="0.5 1" pivot="0.5 0.5"
+                anchored-position="0 5" size-delta="86 7" child-expand-width="true" child-control-width="true" />
+  <tab tags="settings-tab" tab-name="Main">
+    <settings-container>
+      <slider-setting text="全体音量 (%)" value="alarm-volume" min="0" max="300" increment="5" integer-only="true"
+                      show-buttons="true" apply-on-change="true" hover-hint="全アラーム共通。0%で全て消音します。" />
+      <toggle-setting text="プレイ中もすぐ鳴らす" value="immediate" apply-on-change="true"
+                      hover-hint="OFF の場合、メニューに戻ったときに順番に鳴ります。" />
+      <dropdown-list-setting id="output-list" text="出力先（全アラーム）" value="output" options="outputs" apply-on-change="true" />
+      <horizontal child-align="MiddleCenter" spacing="2" vertical-fit="Unconstrained" size-delta="0 8">
+        <button text="出力先を更新" on-click="refresh-outputs" pref-height="7" />
+      </horizontal>
+      <toggle-setting text="ミリ秒を表示（VR・PC）" value="desktop-ms" apply-on-change="true" />
+      <toggle-setting text="1時間から時分秒で表示" value="show-hours" apply-on-change="true"
+                      hover-hint="VR・PC共通。ONで 01:00:00、OFFで 60:00 と表示します。" />
+      <toggle-setting text="PC画面に時計を表示" value="desktop-enabled" apply-on-change="true" />
+      <toggle-setting text="PC表示：メニュー中" value="desktop-menu" apply-on-change="true" />
+      <toggle-setting text="PC表示：プレイ中" value="desktop-game" apply-on-change="true" />
+      <dropdown-list-setting id="pc-location" text="PCの表示位置" value="desktop-position" options="positions" apply-on-change="true" />
+      <slider-setting id="pc-x" text="PCの横位置 (%)" value="desktop-x" min="0" max="100" increment="1" integer-only="true"
+                      show-buttons="true" apply-on-change="true" hover-hint="0で左端、50で中央、100で右端" />
+      <slider-setting id="pc-y" text="PCの縦位置 (%)" value="desktop-y" min="0" max="100" increment="1" integer-only="true"
+                      show-buttons="true" apply-on-change="true" hover-hint="0で上端、50で中央、100で下端" />
+      <dropdown-list-setting text="PCの文字サイズ" value="desktop-size" options="sizes" apply-on-change="true" />
+      <color-setting text="PCの文字色" value="desktop-color" apply-on-change="true" />
+      <color-setting text="PCの背景色" value="desktop-background" apply-on-change="true" hover-hint="背景を表示するには不透明度を上げてください。" />
+      <slider-setting text="PCの背景の不透明度 (%)" value="desktop-opacity" min="0" max="100" increment="5" integer-only="true" apply-on-change="true" />
+      <slider-setting id="x-slider" text="VRの左右 (m)" value="x" min="-3" max="3" increment="0.05" apply-on-change="true" />
+      <slider-setting id="y-slider" text="高さ (m)" value="y" min="0.01" max="2.51" increment="0.025" apply-on-change="true" />
+      <slider-setting id="z-slider" text="前方の距離 (m)" value="z" min="0.5" max="4" increment="0.05" apply-on-change="true" />
+      <slider-setting id="tilt-slider" text="傾き (°)" value="tilt" min="-180" max="180" increment="5" apply-on-change="true" />
+      <horizontal child-align="MiddleCenter">
+        <button text="表示位置を初期値に戻す" on-click="defaults" />
+      </horizontal>
+    </settings-container>
+  </tab>
+  <tab tags="settings-tab" tab-name="アラーム">
+    <bg id="overview">
+      <text id="alarm-count" text="アラーム" align="Left" font-size="3.8" anchor-min="0 1" anchor-max="1 1"
+            anchored-position="-14 -5" size-delta="-42 7" />
+      <button text="Add" on-click="add-alarm" hover-hint="アラームを追加して編集"
+              anchor-min="1 1" anchor-max="1 1" anchored-position="-17 -5" size-delta="24 8"
+              horizontal-fit="Unconstrained" vertical-fit="Unconstrained" />
+      <bg size-delta="-16 -12" anchored-position="-3 -6">
+        <custom-list id="alarm-list" contents="alarm-rows" clickable-cells="false" cell-size="10" list-width="94"
+                     align-to-center="false" show-scrollbar="true">
+          <button text="~row-label" on-click="edit-row" all-uppercase="false" font-size="3.4" word-wrapping="false"
+                  anchor-min="0 0.5" anchor-max="1 0.5" anchored-position="-10 0" size-delta="-22 9"
+                  horizontal-fit="Unconstrained" vertical-fit="Unconstrained" />
+          <button text="Del" on-click="delete-row" font-size="3.2" hover-hint="このアラームを削除"
+                  anchor-min="1 0.5" anchor-max="1 0.5" anchored-position="-9 0" size-delta="17 9"
+                  horizontal-fit="Unconstrained" vertical-fit="Unconstrained" />
+        </custom-list>
+      </bg>
+      <text id="empty" text="Add でアラームを追加できます" align="Center" font-size="3.6" size-delta="90 8" />
+    </bg>
+    <bg id="editor">
+      <button text="一覧に戻る" on-click="back-to-list" anchor-min="0 1" anchor-max="0 1"
+              anchored-position="17 -4.5" size-delta="28 8" horizontal-fit="Unconstrained" vertical-fit="Unconstrained" />
+      <text id="editor-title" text="アラーム" align="Center" font-size="3.8" anchor-min="0.5 1" anchor-max="0.5 1"
+            anchored-position="9 -4.5" size-delta="58 7" />
+      <bg size-delta="0 -10" anchored-position="0 -5">
+        <settings-container>
+          <toggle-setting id="enabled-toggle" text="このアラームを有効にする" value="enabled" apply-on-change="true" />
+          <slider-setting id="minutes-slider" text="経過時間 (分)" value="minutes" min="1" max="180" increment="1"
+                          integer-only="true" show-buttons="true" apply-on-change="true" />
+          <dropdown-list-setting id="file-list" text="アラーム音" value="selected" options="files" apply-on-change="true" />
+          <slider-setting id="entry-volume-slider" text="個別音量 (%)" value="entry-volume" min="0" max="300" increment="5" integer-only="true"
+                          show-buttons="true" apply-on-change="true" hover-hint="選択中のアラームに適用。100%で全体音量と同じになります。" />
+          <horizontal child-align="MiddleCenter" vertical-fit="Unconstrained" size-delta="0 8" child-control-height="false">
+            <text id="playback-volume" text="再生音量" align="Center" font-size="3.5" font-color="#78E6F2"
+                  word-wrapping="false" size-delta="90 6" />
+          </horizontal>
+          <horizontal child-align="MiddleCenter" spacing="2" vertical-fit="Unconstrained" size-delta="0 9">
+            <button text="試聴" on-click="preview" pref-height="8" />
+            <button text="音を止める" on-click="silence" pref-height="8" />
+          </horizontal>
+          <horizontal child-align="MiddleCenter" spacing="3" vertical-fit="Unconstrained" size-delta="0 9" child-control-height="false">
+            <button text="音声リロード" on-click="refresh-files" size-delta="32 8" vertical-fit="Unconstrained" />
+            <text id="reload-status" text="" align="Center" font-size="3.2" size-delta="36 6" />
+          </horizontal>
+        </settings-container>
+      </bg>
+    </bg>
+    <bg id="confirm-delete">
+      <text id="delete-question" text="削除しますか？" align="Center" font-size="4" anchored-position="0 7" size-delta="100 9" />
+      <button text="キャンセル" on-click="back-to-list" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-17 -6" size-delta="30 9"
+              horizontal-fit="Unconstrained" vertical-fit="Unconstrained" />
+      <button text="削除する" on-click="confirm-delete" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="17 -6" size-delta="30 9"
+              horizontal-fit="Unconstrained" vertical-fit="Unconstrained" />
+    </bg>
+  </tab>
+</bg>

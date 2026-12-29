@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using BeatSaberMarkupLanguage.Attributes;
+using BeatSaberMarkupLanguage.Components;
 using BeatSaberMarkupLanguage.Components.Settings;
 using BeatSaberMarkupLanguage.Parser;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace EventTimeKeeper
 {
@@ -139,7 +139,7 @@ namespace EventTimeKeeper
         {
             if (_parser == null || _alarms == null) return;
             RefreshFiles();
-            RefreshEditor();
+            ShowList();
             _updating = true;
             try { _parser.EmitEvent("cancel"); } // BSML reloads controls from the saved values.
             finally { _updating = false; }
@@ -167,56 +167,106 @@ namespace EventTimeKeeper
             return view;
         }
 
-        private int _index;
+        private int _index = -1;
         private bool _updating;
-        private AlarmEntry Current => _index < _session.Alarms.Count ? _session.Alarms[_index] : null;
+        private AlarmEntry Current => _index >= 0 && _index < _session.Alarms.Count ? _session.Alarms[_index] : null;
 
-        [UIComponent("alarm-list")] private DropDownListSetting _alarms = null;
+        [UIComponent("tabs")] private TabSelector _tabs = null;
+        [UIObject("overview")] private GameObject _overview = null;
+        [UIObject("editor")] private GameObject _editor = null;
+        [UIObject("confirm-delete")] private GameObject _confirmation = null;
+        [UIComponent("delete-question")] private TMPro.TMP_Text _question = null;
+        [UIComponent("alarm-count")] private TMPro.TMP_Text _count = null;
+        [UIComponent("empty")] private TMPro.TMP_Text _empty = null;
+        [UIComponent("editor-title")] private TMPro.TMP_Text _title = null;
+        [UIComponent("alarm-list")] private CustomCellListTableData _alarms = null;
         [UIComponent("enabled-toggle")] private ToggleSetting _enabled = null;
         [UIComponent("minutes-slider")] private SliderSetting _minutes = null;
-        [UIComponent("delete")] private Button _delete = null;
-        [UIComponent("preview-button")] private Button _preview = null;
         [UIComponent("output-list")] private DropDownListSetting _output = null;
 
-        [UIValue("alarm-labels")]
-        private List<string> Labels => _session.Alarms.Count == 0
-            ? new List<string> { "未登録" }
-            : _session.Alarms.Select((a, i) => $"{i + 1}   {a.Minutes}分   {(a.Enabled ? "ON" : "OFF")}").ToList();
-
-        [UIValue("alarm-choice")]
-        private string Choice
+        // The custom-list template binds to an individual row, not to ModSettings.
+        private sealed class AlarmRow
         {
-            get => Current == null ? Labels[0] : Labels[_index];
-            set
+            private readonly ModSettings _owner;
+            private readonly int _index;
+            [UIValue("row-label")] private string Label { get; }
+
+            internal AlarmRow(ModSettings owner, int index, AlarmEntry alarm)
             {
-                if (_updating) return;
-                int index = Labels.IndexOf(value);
-                if (index < 0 || index == _index) return;
+                _owner = owner;
                 _index = index;
-                RefreshEditor();
+                Label = $"#{index + 1}     {alarm.Minutes}分     {(alarm.Enabled ? "ON" : "OFF")}     {alarm.Volume}%";
             }
+
+            [UIAction("edit-row")] private void Edit() => _owner.Edit(_index);
+            [UIAction("delete-row")] private void Delete() => _owner.AskToDelete(_index);
         }
 
+        [UIValue("alarm-rows")]
+        private List<AlarmRow> Rows => _session.Alarms.Select((a, i) => new AlarmRow(this, i, a)).ToList();
+
         [UIAction("#post-parse")]
-        private void RefreshEditor()
+        private void InitializePages()
         {
+            _tabs.TextSegmentedControl.didSelectCellEvent += TabChanged;
+            ShowList();
+        }
+
+        private void TabChanged(HMUI.SegmentedControl control, int index)
+        {
+            if (_index >= 0) ShowList();
+        }
+
+        [UIAction("back-to-list")]
+        private void ShowList()
+        {
+            if (_index >= 0) _player.StopPreview();
+            _index = -1;
+            _editor.SetActive(false);
+            _confirmation.SetActive(false);
+            _overview.SetActive(true);
+            int count = _session.Alarms.Count;
+            _count.text = $"アラーム  {count} 件";
+            _empty.gameObject.SetActive(count == 0);
+            _alarms.Data = Rows;
+            _alarms.TableView.ReloadData();
+        }
+
+        internal bool TryBack()
+        {
+            if (_index < 0) return false;
+            ShowList();
+            return true;
+        }
+
+        private void Edit(int index)
+        {
+            if (index < 0 || index >= _session.Alarms.Count) return;
+            _index = index;
+            _overview.SetActive(false);
+            _confirmation.SetActive(false);
+            _editor.SetActive(true);
             _updating = true;
             try
             {
-                RefreshChoices(_alarms, Labels);
-                bool exists = Current != null;
-                _delete.interactable = _preview.interactable = exists;
-                _enabled.Interactable = _minutes.Interactable = _dropdown.Interactable = exists;
-                _entryVolume.Interactable = exists;
-                _alarms.Interactable = exists;
+                _title.text = $"アラーム  #{index + 1}";
                 _enabled.ReceiveValue();
                 _minutes.ReceiveValue();
                 _entryVolume.ReceiveValue();
+                RefreshChoices(_dropdown, Files);
                 RefreshPlaybackVolume();
-                _dropdown.ReceiveValue();
+                _reloadStatus.text = $"音声  {_files.FileCount} 件";
             }
             finally { _updating = false; }
-            AlarmChanged?.Invoke();
+        }
+
+        private void AskToDelete(int index)
+        {
+            if (index < 0 || index >= _session.Alarms.Count) return;
+            _index = index;
+            _question.text = $"#{index + 1}  {Current.Minutes}分のアラームを削除しますか？";
+            _overview.SetActive(false);
+            _confirmation.SetActive(true);
         }
 
         private static void RefreshChoices(DropDownListSetting control, System.Collections.IList options)
@@ -230,18 +280,17 @@ namespace EventTimeKeeper
         private void AddAlarm()
         {
             _session.AddAlarm();
-            _index = _session.Alarms.Count - 1;
-            RefreshEditor();
+            AlarmChanged?.Invoke();
+            Edit(_session.Alarms.Count - 1);
         }
 
-        [UIAction("delete-alarm")]
+        [UIAction("confirm-delete")]
         private void DeleteAlarm()
         {
-            if (Current == null) return;
-            _player.StopPreview();
+            if (!_confirmation.activeSelf || Current == null) return;
             _session.DeleteAlarm(_index);
-            _index = Math.Max(0, Math.Min(_index, _session.Alarms.Count - 1));
-            RefreshEditor();
+            ShowList();
+            AlarmChanged?.Invoke();
         }
 
         private void ChangeAlarm(int minutes, bool enabled, string file)
@@ -249,9 +298,6 @@ namespace EventTimeKeeper
             if (_updating || Current == null) return;
             if (Current.Minutes == minutes && Current.Enabled == enabled && Current.SoundFile == file) return;
             _session.EditAlarm(_index, minutes, enabled, file);
-            _updating = true;
-            try { RefreshChoices(_alarms, Labels); }
-            finally { _updating = false; }
             AlarmChanged?.Invoke();
         }
 
@@ -282,6 +328,14 @@ namespace EventTimeKeeper
                 _player.Silence();
                 _config.OutputDevice = value.Id;
             }
+        }
+
+        [UIAction("refresh-outputs")]
+        private void ReloadOutputs()
+        {
+            _updating = true;
+            try { RefreshOutputs(); }
+            finally { _updating = false; }
         }
 
         private void RefreshOutputs()
@@ -316,14 +370,19 @@ namespace EventTimeKeeper
 
         [UIComponent("reload-status")] private TMPro.TMP_Text _reloadStatus = null;
 
-        [UIAction("refresh-files")]
         internal void RefreshFiles()
         {
-            if (_index >= _session.Alarms.Count) _index = 0;
+            ReloadOutputs();
+            ReloadSounds();
+        }
+
+        [UIAction("refresh-files")]
+        private void ReloadSounds()
+        {
+            if (_index >= _session.Alarms.Count) _index = -1;
             _updating = true;
             try
             {
-                RefreshOutputs();
                 _files.Refresh(_session);
                 if (_dropdown != null) RefreshChoices(_dropdown, Files);
                 if (_reloadStatus != null) _reloadStatus.text = $"読込完了  {_files.FileCount} 件";

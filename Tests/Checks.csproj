@@ -5,6 +5,7 @@
     <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(USERPROFILE)\BSManager\BSInstances\1.40.8</BeatSaberDir>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\Settings.bsml" LogicalName="EventTimeKeeper.Settings.bsml" />
     <Reference Include="IPA.Loader" HintPath="$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll" />
     <Compile Include="..\DeviceOutput.cs" />
     <Compile Include="..\StopwatchSession.cs" />

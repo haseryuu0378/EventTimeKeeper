@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Xml.Linq;
 using IPA.Config.Stores.Converters;
 
 namespace EventTimeKeeper
@@ -14,8 +15,32 @@ namespace EventTimeKeeper
             Console.WriteLine("PASS " + message);
         }
 
+        private static void CheckSettingsLayout()
+        {
+            using var stream = typeof(Checks).Assembly.GetManifestResourceStream("EventTimeKeeper.Settings.bsml");
+            var root = XElement.Load(stream);
+            var tabs = root.Elements("tab").ToArray();
+            Check(tabs.Select(t => (string)t.Attribute("tab-name")).SequenceEqual(new[] { "Main", "アラーム" }),
+                "Main and alarm tabs");
+            var list = tabs[1].Descendants("custom-list").Single();
+            var editor = tabs[1].Descendants().Single(e => (string)e.Attribute("id") == "editor");
+            foreach (var value in new[] { "output", "alarm-volume", "immediate" })
+                Check(root.Descendants().Single(e => (string)e.Attribute("value") == value).Ancestors().Contains(tabs[0]),
+                    "Shared setting only on Main: " + value);
+            Check(editor.Descendants().Attributes("value").Select(a => a.Value).OrderBy(v => v)
+                .SequenceEqual(new[] { "enabled", "entry-volume", "minutes", "selected" }),
+                "Editor contains only individual settings");
+            Check(list.Descendants().Attributes("on-click").Select(a => a.Value).SequenceEqual(new[] { "edit-row", "delete-row" }),
+                "Each row has edit and delete actions");
+            var volume = editor.Descendants().Single(e => (string)e.Attribute("id") == "playback-volume");
+            Check((string)volume.Parent.Attribute("size-delta") == "0 8" &&
+                volume.Parent.ElementsAfterSelf().First().Descendants().Any(e => (string)e.Attribute("on-click") == "preview"),
+                "Compact volume row directly above preview");
+        }
+
         private static void Main(string[] args)
         {
+            CheckSettingsLayout();
             var config = new StopwatchConfig();
             var session = new StopwatchSession(config) { SceneName = "MainMenu" };
             var due = TimeSpan.FromMinutes(10);
