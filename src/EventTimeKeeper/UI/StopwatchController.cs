@@ -24,6 +24,9 @@ namespace EventTimeKeeper
         private PadlockIcon _padlock;
         private int _lastVersion = -1;
         private int _lastLength;
+        private NextAlarmRow _nextRow;
+        [UIComponent("next-time")] private TMP_Text _nextTime = null;
+        [UIComponent("next-file")] private TMP_Text _nextFile = null;
 
         [UIComponent("position-lock")] private Button _positionLock = null;
         [UIComponent("controls-lock")] private Button _controlsLock = null;
@@ -72,6 +75,7 @@ namespace EventTimeKeeper
                     label.fontSizeMax = label.fontSize;
                     label.enableAutoSizing = true;
                 }
+                _nextRow = new NextAlarmRow(_nextTime, _nextFile);
                 _time.enableAutoSizing = false;
                 _time.richText = true;
                 _time.raycastTarget = false;
@@ -270,6 +274,7 @@ namespace EventTimeKeeper
                 hint.enabled = _timer.InMenu;
             _gameInput.ChangeScene(_timer.SceneName == "GameCore" && _timer.ShowPanel);
             _screen.gameObject.SetActive(_timer.ShowPanel);
+            _nextRow.Restart();
         }
 
         private void Update()
@@ -281,7 +286,11 @@ namespace EventTimeKeeper
             if (_screen.gameObject.activeSelf != enabled)
             {
                 _screen.gameObject.SetActive(enabled);
-                if (enabled) RefreshControls();
+                if (enabled)
+                {
+                    _nextRow.Restart();
+                    RefreshControls();
+                }
             }
             if (enabled) RenderTime();
         }
@@ -298,6 +307,7 @@ namespace EventTimeKeeper
 
         private void RenderTime()
         {
+            _nextRow.Render(_timer.PanelAlarm, _timer.Config.ShowHours, (RectTransform)_screen.transform);
             var text = _timer.DisplayText(Time.frameCount);
             if (text.Version == _lastVersion) return;
             if (text.Length != _lastLength)

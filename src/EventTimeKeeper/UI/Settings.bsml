@@ -20,12 +20,14 @@
       </horizontal>
       <toggle-setting text="　　メニュー中" value="panel-menu" apply-on-change="true" />
       <toggle-setting text="　　プレイ中" value="panel-game" apply-on-change="true" />
+      <toggle-setting text="　　次のアラームを表示" value="show-next-alarm" apply-on-change="true"
+                      hover-hint="経過時間の上に、次のアラームの設定時間と音声ファイル名を表示します。" />
       <slider-setting text="　　パネルサイズ (%)" value="panel-size" min="70" max="130" increment="15" integer-only="true"
                       show-buttons="true" apply-on-change="true" hover-hint="時計と操作ボタンの大きさを変更します。標準は100%です。" />
       <toggle-setting text="　　配信カメラに表示" value="camera-panel" apply-on-change="true"
                       hover-hint="CameraPlus・Camera2 共通。パネルを表示する場面で、時計と操作ボタンを映します。ウインドウの時間表示は別設定です。" />
       <toggle-setting id="position-lock-toggle" text="　　位置を固定" value="position-locked" apply-on-change="true"
-                      hover-hint="右上の鍵と連動します。OFF で数字をつかんで移動できます。位置スライダーは固定中も使えます。" />
+                      hover-hint="経過時間の右の鍵と連動します。OFF で時間表示をつかんで移動できます。位置スライダーは固定中も使えます。" />
       <slider-setting id="x-slider" text="　　左右 (m)" value="x" min="-3" max="3" increment="0.01" apply-on-change="true" />
       <slider-setting id="y-slider" text="　　高さ (m)" value="y" min="0.01" max="2.51" increment="0.01" apply-on-change="true" />
       <slider-setting id="z-slider" text="　　前方の距離 (m)" value="z" min="0.5" max="4" increment="0.01" apply-on-change="true" />

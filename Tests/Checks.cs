@@ -41,13 +41,13 @@ namespace EventTimeKeeper
                 (e.Elements().Any(c => (string)c.Attribute("id") == "window-preview") ? "preview" : e.Elements().Single().Name.LocalName));
             Check(rowOrder.SequenceEqual(new[] {
                 "mod-enabled", "alarm-enabled", "alarm-volume", "immediate", "desktop-ms", "show-hours",
-                "text", "panel-menu", "panel-game", "panel-size", "camera-panel", "position-locked", "x", "y", "z", "tilt", "defaults",
+                "text", "panel-menu", "panel-game", "show-next-alarm", "panel-size", "camera-panel", "position-locked", "x", "y", "z", "tilt", "defaults",
                 "desktop-enabled", "desktop-menu", "desktop-game", "desktop-position", "desktop-x", "desktop-y",
                 "desktop-size", "desktop-color", "desktop-background", "desktop-opacity", "preview", "text", "text", "text" }),
                 "Main groups common, panel, window and credit rows in order");
             Check((string)mainRows[6].Element("text")?.Attribute("text") == "ゲーム内パネル" &&
-                mainRows.Skip(7).Take(5).Select(e => (string)e.Attribute("text")).SequenceEqual(new[] {
-                    "　　メニュー中", "　　プレイ中", "　　パネルサイズ (%)", "　　配信カメラに表示", "　　位置を固定" }),
+                mainRows.Skip(7).Take(6).Select(e => (string)e.Attribute("text")).SequenceEqual(new[] {
+                    "　　メニュー中", "　　プレイ中", "　　次のアラームを表示", "　　パネルサイズ (%)", "　　配信カメラに表示", "　　位置を固定" }),
                 "Panel heading groups size, camera visibility and lock with placement");
             var windowLabels = mainRows.SkipWhile(e => (string)e.Attribute("value") != "desktop-enabled")
                 .TakeWhile(e => e.Attribute("value") != null)
@@ -134,10 +134,76 @@ namespace EventTimeKeeper
             }
         }
 
+        private static void CheckNextAlarm()
+        {
+            var config = new StopwatchConfig { PanelGameplay = true };
+            var session = new StopwatchSession(config) { SceneName = "MainMenu" };
+            Check(config.ShowNextAlarm && !config.AlarmEnabled && session.PanelAlarm == null,
+                "Next alarm display defaults on while notifications stay off");
+            session.SetAlarmEnabled(true);
+            Check(session.PanelAlarm?.PanelTime(false) == "Next  10:00" && session.PanelAlarm.PanelFile == "10min.mp3", "Show elapsed deadline and file extension");
+            session.ToggleEntry(0);
+            Check(session.PanelAlarm == session.Alarms[1], "Skip disabled alarm on panel");
+            session.EditAlarm(2, 0, true, "休憩.wav", seconds: 5);
+            Check(session.PanelAlarm?.PanelTime(false) == "Next  00:05" && session.PanelAlarm.PanelFile == "休憩.wav", "Earlier edit updates stopped panel");
+            session.EditAlarm(2, 0, true, "休憩.ogg");
+            Check(session.PanelAlarm?.PanelFile == "休憩.ogg", "Same stem with different extension");
+            session.SceneName = "GameCore";
+            config.PlayImmediately = false;
+            var due = TimeSpan.FromMinutes(15);
+            Check(session.TakeDueAlarm(due) == null && session.PanelAlarm == session.Alarms[2], "Show first deferred alarm");
+            session.SceneName = "MainMenu";
+            Check(session.TakeDueAlarm(due) == session.Alarms[2] && session.PanelAlarm == session.Alarms[1],
+                "Peeking never consumes an alarm");
+            Check(session.TakeDueAlarm(due) == session.Alarms[1] && session.PanelAlarm == null, "Hide after final alarm");
+            session.Reset();
+            Check(session.PanelAlarm == session.Alarms[2], "Reset restores next alarm");
+            session.ToggleAlarm();
+            Check(session.PanelAlarm == null, "Master off hides next alarm");
+            session.ToggleAlarm();
+            session.DeleteAlarm(2);
+            Check(session.PanelAlarm == session.Alarms[1], "Deleting next alarm refreshes panel");
+            session.EditAlarm(0, 12, true, "同時.mp3");
+            Check(session.PanelAlarm == session.Alarms[0] && session.TakeDueAlarm(due) == session.Alarms[0] &&
+                session.PanelAlarm == session.Alarms[1], "Panel and player resolve ties in registration order");
+            session.EditAlarm(1, 0, true, "unset.wav", seconds: 0);
+            Check(session.PanelAlarm == null, "Zero deadline stays hidden");
+            session.EditAlarm(1, 65, true, "案内.午後.mp3", seconds: 3);
+            Check(session.PanelAlarm?.PanelTime(true) == "Next  01:05:03" &&
+                session.PanelAlarm.PanelTime(false) == "Next  65:03" && session.PanelAlarm.PanelFile == "案内.午後.mp3", "Match hour option and preserve dots");
+            session.EditAlarm(1, 65, true, new string('長', 60) + ".WAV");
+            Check(session.PanelAlarm.PanelFile == new string('長', 60) + ".WAV", "Scroll the entire filename including its extension");
+            config.ShowNextAlarm = false;
+            Check(session.PanelAlarm == null && session.TakeDueAlarm(TimeSpan.FromHours(2)) == session.Alarms[1],
+                "Hiding the next alarm does not suppress playback");
+
+            var hidden = new StopwatchSession(new StopwatchConfig { AlarmEnabled = true, ShowNextAlarm = false })
+                { SceneName = "MainMenu" };
+            Check(hidden.PanelAlarm == null, "Preserve a saved disabled display setting");
+            hidden.Config.ShowNextAlarm = true;
+            Check(hidden.PanelAlarm == hidden.Alarms[0], "Re-enabling the display reveals the pending alarm");
+        }
+
+        private static void CheckAlarmScroll()
+        {
+            Check(!new AlarmScroll(20f, 40f).Active && !new AlarmScroll(40f, 40f).Active,
+                "Short and exact-fit names stay still");
+            var scroll = new AlarmScroll(116f, 52f);
+            Check(scroll.Active && scroll.Offset(0) == 0f && scroll.Offset(2) == 0f, "Wait two seconds before scrolling");
+            Check(scroll.Offset(3) == 16f && scroll.Offset(5) == 48f, "Move at constant speed");
+            Check(scroll.Offset(6) == 64f && scroll.Offset(6.9) == 64f, "Hold the extension in view");
+            Check(scroll.Offset(7.5) == 72f && scroll.RepeatAt == 128f, "Slide the next copy past the gap");
+            Check(scroll.Offset(10.99) > 127f && scroll.Offset(11) == 0f && scroll.Offset(12.99) == 0f,
+                "Loop aligns the repeated name and pauses again");
+            Check(scroll.Offset(11 * 500 + 3) == 16f, "Long running loop retains timing");
+        }
+
         private static void Main()
         {
             CheckSettingsLayout();
             CheckPanelVisibility();
+            CheckNextAlarm();
+            CheckAlarmScroll();
             CheckSeconds();
             var config = new StopwatchConfig();
             var session = new StopwatchSession(config) { SceneName = "MainMenu" };

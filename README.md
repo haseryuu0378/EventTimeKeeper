@@ -1,4 +1,4 @@
-# EventTimeKeeper 1.0.0
+# EventTimeKeeper v1.1.0
 
 EventTimeKeeper は PC 版 Beat Saber 用のアラーム機能付きストップウォッチです。選曲中もプレイ中も計測が続き、スタートから指定した時間が経つとアラームが鳴ります。ゲーム内パネルはメニューで操作でき、設定でプレイ中やポーズ中にも使えます。ゲームウインドウには経過時間を表示できます。
 
@@ -6,13 +6,13 @@ EventTimeKeeper は PC 版 Beat Saber 用のアラーム機能付きストップ
 
 ## 導入
 
-[配布 ZIP をダウンロード](https://github.com/haseryuu0378/EventTimeKeeper/releases/download/v1.0.0/EventTimeKeeper-1.0.0.zip)　｜　[リリース一覧](https://github.com/haseryuu0378/EventTimeKeeper/releases)
+[配布 ZIP をダウンロード](https://github.com/haseryuu0378/EventTimeKeeper/releases/download/v1.1.0/EventTimeKeeper-1.1.0.zip)　｜　[リリース一覧](https://github.com/haseryuu0378/EventTimeKeeper/releases)
 
-導入には DLL と音声を同梱した `EventTimeKeeper-1.0.0.zip` を使ってください。GitHub の「Source code」には DLL と音声が含まれません。
+導入には DLL と音声を同梱した `EventTimeKeeper-1.1.0.zip` を使ってください。GitHub の「Source code」には DLL と音声が含まれません。
 
 Windows 版 Beat Saber 用の Mod です。
 
-- **動作確認済み**　Beat Saber **1.40.8**
+- **動作確認済み**　Beat Saber **1.40.8**、**1.44.1**
 - **ビルドに使用した Mod**　[BSIPA](https://github.com/nike4613/BeatSaber-IPA-Reloaded) 4.3.6 と [BeatSaberMarkupLanguage（BSML）](https://github.com/monkeymanboy/BeatSaberMarkupLanguage) 1.12.5
 
 1. BSIPA と BSML を導入し、ゲームを終了します。
@@ -21,7 +21,9 @@ Windows 版 Beat Saber 用の Mod です。
 
 ## 基本操作
 
-![ゲーム内パネルの位置固定用の鍵と、LOCK・START・RESET・ALARM OFF の4ボタン](docs/images/panel.png)
+![上段に Next 10:00 10min.mp3、中央に経過時間、右下に ON 3/3 を表示したゲーム内パネル](docs/images/panel.png)
+
+上段の `Next 10:00 10min.mp3` は、計測開始から10分で `10min.mp3` が鳴ることを示します。右下の **ON 3/3** は、登録した3件すべてが有効という意味です。
 
 | やりたいこと | パネルの操作 |
 | --- | --- |
@@ -29,7 +31,7 @@ Windows 版 Beat Saber 用の Mod です。
 | アラームを鳴らす | 右端の **ALARM OFF** を押します。初期の3件が有効なら **ON 3/3** と表示されます。 |
 | ゼロから計り直す | **STOP → RESET → START** の順に押します。同じアラームをもう一度使えます。 |
 | 誤操作を防ぐ | 左下の **LOCK** でボタン操作をロックします。**UNLOCK** で解除します。 |
-| パネルを動かす | 右上の鍵を解除し、数字をトリガーでつかんで移動します。離してから鍵を押すと固定できます。 |
+| パネルを動かす | 経過時間の右にある鍵を解除し、黄色に変わった時間表示をトリガーでつかんで移動します。離してから鍵を押すと固定できます。 |
 
 **初期状態ではアラームの一括スイッチが OFF です。** ON にすると、開始から10分・12分・15分に音声が流れます。15分を過ぎても計測は続きます。時間だけ確認したい場合は OFF のまま使えます。
 
@@ -41,9 +43,13 @@ Windows 版 Beat Saber 用の Mod です。
 
 ### Main
 
+**次のアラームを表示** は初期設定で ON です。**アラームを鳴らす** を ON にすると、[パネルの上段](docs/manual.md#next-alarm)に次のアラームの設定時間と音声ファイル名が表示されます。
+
+表示を切り替えるには、**Main** を下にスクロールし、**ゲーム内パネル** の **プレイ中** のすぐ下にある **次のアラームを表示** を使います。
+
 曲の途中でも操作するには、**ゲーム内パネル → プレイ中** を ON にします。初期設定では **メニュー中** が ON、**プレイ中** が OFF です。曲をポーズしても計測は続くので、計測も止めたいときはパネルの **STOP** を押してください。
 
-![ゲーム内パネルをメニュー中・プレイ中ともに表示し、配信カメラには映さない設定例](docs/images/panel-settings.png)
+![Main のゲーム内パネル設定。メニュー中・プレイ中・次のアラームを表示が ON、パネルサイズが130%、配信カメラに表示が OFF、位置を固定が ON](docs/images/game-panel-settings.png)
 
 ゲームウインドウに表示する経過時間は **ウインドウに時間を表示** で別に設定します。文字色や背景の見え方は [表示サンプル](docs/manual.md#window-style) で確認できます。
 

@@ -121,6 +121,9 @@ namespace EventTimeKeeper
         [UIValue("panel-game")]
         private bool PanelGameplay { get => _config.PanelGameplay; set => _config.PanelGameplay = value; }
 
+        [UIValue("show-next-alarm")]
+        private bool ShowNextAlarm { get => _config.ShowNextAlarm; set => _config.ShowNextAlarm = value; }
+
         [UIValue("camera-panel")]
         private bool ShowPanelInCameras
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using IPA.Config.Data;
 using IPA.Config.Stores;
@@ -16,6 +17,11 @@ namespace EventTimeKeeper
         internal TimeSpan Due => new TimeSpan(0, Minutes, Seconds);
         internal bool Active => Enabled && Due > TimeSpan.Zero;
         internal string TimeLabel => $"{Minutes}分{Seconds:00}秒";
+        internal string PanelFile => Path.GetFileName(SoundFile ?? "");
+        internal string PanelTime(bool showHours) => showHours && Minutes >= 60
+            ? $"Next  {Minutes / 60:00}:{Minutes % 60:00}:{Seconds:00}"
+            : $"Next  {Minutes:00}:{Seconds:00}";
+
         public bool Enabled { get; set; } = true;
         public string SoundFile { get; set; } = SoundFiles.DefaultName;
         public int Volume { get; set; } = 100;
@@ -69,6 +75,7 @@ namespace EventTimeKeeper
         public virtual int AlarmVolume { get; set; } = 80;
         public virtual bool PanelMenu { get; set; } = true;
         public virtual bool PanelGameplay { get; set; }
+        public virtual bool ShowNextAlarm { get; set; } = true;
         public virtual bool ShowPanelInCameras { get; set; }
         public virtual bool DesktopEnabled { get; set; } = true;
         public virtual bool DesktopMenu { get; set; } = true;
@@ -273,10 +280,12 @@ namespace EventTimeKeeper
         private IReadOnlyList<AlarmEntry> _scheduledEntries;
         private AlarmEntry _nextAlarm;
 
-        // Leave deferred alarms unconsumed until the player can play them, one at a time.
-        internal AlarmEntry TakeDueAlarm(TimeSpan elapsed)
+        internal AlarmEntry PanelAlarm => Config.ShowNextAlarm && ShowPanel ? PeekNextAlarm() : null;
+
+        // Display and playback must use the same ordering, including ties and deferred alarms.
+        private AlarmEntry PeekNextAlarm()
         {
-            if (!Config.ModEnabled || !Config.AlarmEnabled || (!InMenu && !Config.PlayImmediately)) return null;
+            if (!Config.ModEnabled || !Config.AlarmEnabled) return null;
             var entries = Alarms;
             if (!ReferenceEquals(entries, _scheduledEntries))
             {
@@ -289,10 +298,18 @@ namespace EventTimeKeeper
                 }
                 _scheduledEntries = entries;
             }
-            if (_nextAlarm == null || elapsed < _nextAlarm.Due) return null;
-            _played.Add(_nextAlarm);
-            _scheduledEntries = null;
             return _nextAlarm;
+        }
+
+        // Leave deferred alarms unconsumed until the player can play them, one at a time.
+        internal AlarmEntry TakeDueAlarm(TimeSpan elapsed)
+        {
+            if (!InMenu && !Config.PlayImmediately) return null;
+            var next = PeekNextAlarm();
+            if (next == null || elapsed < next.Due) return null;
+            _played.Add(next);
+            _scheduledEntries = null;
+            return next;
         }
     }
 }
